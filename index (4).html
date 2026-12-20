@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chitradurga Spares App (No-DMS)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --accent: #2563eb;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --green: #16a34a;
+      --amber: #d97706;
+      --red: #dc2626;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); padding-bottom: 78px; }
+    .topbar { background: linear-gradient(135deg, #0f172a, #0f766e); color: #fff; padding: 11px 13px; position: sticky; top: 0; z-index: 40; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .title { font-size: 15px; font-weight: 800; }
+    .sub { font-size: 10.5px; color: #ccfbf1; }
+    .top-actions { display: flex; gap: 6px; align-items: center; }
+    .btn { border: none; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+    .btn-blue { background: var(--accent); color: #fff; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 6px 9px; font-size: 11.5px; }
+    .role-badge { border: 1px solid rgba(255,255,255,0.35); border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 800; background: rgba(255,255,255,0.14); color: #fff; cursor: pointer; }
+    .role-badge.admin { background: #16a34a; border-color: #86efac; }
+    .container { max-width: 760px; margin: 0 auto; padding: 12px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .kpi-lbl { font-size: 11px; color: var(--muted); font-weight: 700; }
+    .kpi-val { font-size: 18px; font-weight: 900; margin-top: 2px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px; margin-bottom: 10px; }
+    .card-title { font-size: 14px; font-weight: 800; margin-bottom: 8px; color: var(--text); }
+    .row-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    input, select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 9px; font-size: 13px; font-weight: 600; background: #fff; color: #0f172a; }
+    .search-row { display: flex; gap: 6px; margin-bottom: 10px; }
+    .part-card { background: #fff; border: 1px solid var(--border); border-left: 4px solid var(--green); border-radius: 12px; padding: 11px; margin-bottom: 8px; }
+    .part-card.low { border-left-color: var(--amber); background: #fffbeb; }
+    .part-card.zero { border-left-color: var(--red); background: #fef2f2; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; }
+    .b-ok { background: #dcfce7; color: #15803d; }
+    .b-low { background: #fef3c7; color: #b45309; }
+    .b-zero { background: #fee2e2; color: #b91c1c; }
+    .meta { font-size: 11.5px; color: #475569; margin-top: 4px; }
+    .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #f8fafc; border-radius: 9px; padding: 7px; margin-top: 8px; text-align: center; }
+    .m-lbl { font-size: 9.5px; font-weight: 800; color: #64748b; text-transform: uppercase; }
+    .m-val { font-size: 14px; font-weight: 900; color: #0f172a; margin-top: 2px; }
+    .price-row { display: flex; justify-content: space-between; font-size: 11.5px; color: #334155; margin-top: 7px; padding-top: 6px; border-top: 1px dashed #e2e8f0; }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--border); display: flex; z-index: 50; }
+    .nav-btn { flex: 1; padding: 8px 4px; border: none; background: none; font-size: 10.5px; font-weight: 700; color: var(--muted); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .nav-btn.active { color: var(--primary); background: #f0fdfa; }
+    .toast { display: none; position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; z-index: 100; white-space: nowrap; }
+    .bill-box { background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 11px; padding: 10px; margin-top: 8px; font-size: 12px; }
+    .admin-only { display: none; }
+    body.is-admin .admin-only { display: inline-flex; }
+    .admin-block { display: none; }
+    body.is-admin .admin-block { display: block; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 90; align-items: center; justify-content: center; padding: 16px; }
+    .modal-box { background: #fff; border-radius: 14px; padding: 16px; width: 100%; max-width: 390px; }
+    .fg { margin-bottom: 10px; }
+    .fg label { display: block; font-size: 11.5px; font-weight: 700; color: #475569; margin-bottom: 3px; }
+  </style>
+
+  <script>
+    window.addEventListener('error', function(e) {
+      var box = document.getElementById('stockList');
+      if (box) {
+        box.innerHTML = '<div class="card" style="border-left:4px solid #dc2626;color:#991b1b;font-size:12px;"><b>App Error:</b> ' + (e.message || 'Unknown') + ' (Line ' + (e.lineno || '?') + ')</div>';
+      }
+    });
+  </script>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="apple-touch-icon" href="icon.svg" type="image/svg+xml" />
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <div class="title">Chitradurga Spares App</div>
+      <div class="sub" id="roleSub">Staff Mode · View &amp; Issue Only</div>
+    </div>
+    <div class="top-actions">
+      <button class="role-badge" id="roleBtn" onclick="toggleAdminMode()">🔒 Staff</button>
+      <button class="btn btn-sm btn-outline admin-only" onclick="exportBackupJSON()">💾 Backup</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">Total SKUs</div><div class="kpi-val" id="kSkus">-</div></div>
+      <div class="kpi"><div class="kpi-lbl">Total Balance Qty</div><div class="kpi-val" style="color:var(--green);" id="kBal">-</div></div>
+      <div class="kpi"><div class="kpi-lbl">Low / 0-Stock Reorder</div><div class="kpi-val" style="color:var(--red);" id="kReorder">-</div></div>
+      <div class="kpi"><div class="kpi-lbl">Today Issue (MRP ₹)</div><div class="kpi-val" style="color:var(--accent);" id="kIssueMrp">₹0</div></div>
+    </div>
+
+    <div id="tab-stock" class="tab">
+      <div class="search-row">
+        <input type="text" id="stockSearch" placeholder="Search Part No / Name / Bin..." oninput="renderStock()" />
+        <select id="stockFilter" style="width:130px;" onchange="renderStock()">
+          <option value="ALL">All Stock</option>
+          <option value="IN">In Stock (3+)</option>
+          <option value="REORDER">Low / 0-Stock</option>
+          <option value="ZERO">0-Stock Only</option>
+        </select>
+      </div>
+      <div class="admin-block" style="margin-bottom:10px;">
+        <button class="btn btn-blue" style="width:100%;" onclick="openStockModal('')">➕ Add New Stock Part (Admin)</button>
+      </div>
+      <div id="stockList"></div>
+    </div>
+
+    <div id="tab-issue" class="tab" style="display:none;">
+      <div class="card">
+        <div class="card-title">🧾 Quick Part Issue (Auto-Fill)</div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input type="text" id="issPart" placeholder="Part Number (e.g. 16510M68K20)" style="text-transform:uppercase;flex:1;" oninput="previewPartInfo()" />
+          <button class="btn btn-sm btn-blue" style="white-space:nowrap;padding:0 12px;" onclick="openScanner()">📷 Scan</button>
+          <input type="number" id="issQty" placeholder="Qty" min="0.01" step="any" value="1" style="width:74px;" />
+        </div>
+        <div id="issPreview" class="meta" style="margin-bottom:8px;font-weight:700;color:#0f766e;">Enter Part Number to auto-load description, DDL cost, MRP, and available balance.</div>
+        <div class="row-grid">
+          <input type="text" id="issJc" placeholder="Vehicle / JC No (e.g. JC101)" style="text-transform:uppercase;" />
+          <select id="issMode">
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI</option>
+            <option value="Credit">Credit</option>
+            <option value="Internal/Workshop">Internal/Workshop</option>
+          </select>
+        </div>
+        <div class="row-grid">
+          <input type="text" id="issStaff" placeholder="Staff Name" value="Chitradurga Staff" />
+          <input type="text" id="issRemark" placeholder="Remarks (Optional)" />
+        </div>
+        <button class="btn btn-green" style="width:100%;" onclick="saveIssue()">✅ Issue Part &amp; Update Stock</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🚗 Vehicle / JC Bill Total</div>
+        <div class="search-row" style="margin-bottom:4px;">
+          <input type="text" id="jcLookupInput" placeholder="Enter Vehicle / JC No (e.g. JC101)..." style="text-transform:uppercase;" oninput="renderJcBill()" />
+        </div>
+        <div id="jcBillBox" class="bill-box">Enter a Vehicle / JC Number to view all issued parts and total bill amount.</div>
+        <div class="row-grid" style="margin-top:8px;">
+          <button class="btn btn-sm btn-blue" onclick="shareJcBillImageHD()">🖼️ Share Bill HD</button>
+          <button class="btn btn-sm btn-green" onclick="shareJcBillWA()">📲 Share WA Text</button>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0;">
+        <div style="font-size:13px;font-weight:800;color:#334155;">Recent Issued Parts</div>
+        <button class="btn btn-sm btn-red admin-only" onclick="clearAllIssuesAdmin()">🗑️ Clear All Trial Issues</button>
+      </div>
+      <div id="issueLogList"></div>
+    </div>
+
+    <div id="tab-reorder" class="tab" style="display:none;">
+      <div class="card" style="border-left:4px solid var(--accent);margin-bottom:10px;">
+        <div class="card-title">🚚 Request Part from DDLB702 (Main Branch)</div>
+        <div class="meta" style="margin-bottom:8px;">Need a part that is Low/0-Stock or not available in Chitradurga? Send a direct request to <b>DDLB702</b>.</div>
+        <div class="row-grid">
+          <input type="text" id="reqPart" placeholder="Part Number" style="text-transform:uppercase;" oninput="previewReqInfo()" />
+          <input type="number" id="reqQty" placeholder="Qty Needed" min="1" value="1" />
+        </div>
+        <div id="reqPreview" class="meta" style="margin-bottom:8px;font-weight:700;color:var(--accent);"></div>
+        <div class="row-grid">
+          <input type="text" id="reqNote" placeholder="Urgent / Vehicle No (Optional)" />
+          <select id="reqPriority">
+            <option value="Normal">Normal</option>
+            <option value="Urgent">Urgent (VOR)</option>
+          </select>
+        </div>
+        <div class="row-grid" style="margin-bottom:0;">
+          <button class="btn btn-blue" onclick="sendPartRequestToSheet()">📨 Send to DDLB702 Sheet</button>
+          <button class="btn btn-green" onclick="sharePartRequestWA()">📲 Send WA to DDLB702</button>
+        </div>
+      </div>
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div class="card-title" style="margin:0;">⚠️ Low Stock &amp; Reorder List (Balance ≤ 2)</div>
+          <div class="meta">0-Stock and Low-Stock parts that need replenishment</div>
+        </div>
+        <button class="btn btn-sm btn-green" onclick="shareReorderWA()">📲 Share WA</button>
+      </div>
+      <div id="reorderList"></div>
+      
+    </div>
+
+    <div id="tab-closing" class="tab" style="display:none;">
+      <div class="card">
+        <div class="card-title">📊 Evening Closing Summary</div>
+        <div id="closingText" class="bill-box" style="white-space:pre-line;background:#f8fafc;border-color:#cbd5e1;"></div>
+        <div class="row-grid" style="margin-top:10px;">
+          <button class="btn btn-blue" onclick="shareClosingImageHD()">🖼️ Share Closing HD</button>
+          <button class="btn btn-green" onclick="shareClosingWA()">📲 Share WA Text</button>
+        </div>
+        <div style="margin-top:8px;">
+          <button class="btn btn-outline" style="width:100%;" onclick="exportIssuesCSV()">📥 Export Issues CSV</button>
+        </div>
+      </div>
+
+      <div class="card admin-block" style="border-left:4px solid var(--primary);">
+        <div class="card-title">🔗 Google Sheet Auto-Sync Settings (Admin Only)</div>
+        <div class="meta" style="margin-bottom:6px;">Every part issue automatically syncs to the <b>Chitradurga Spares Management</b> Sheet (<code>Daily Issues</code> tab).</div>
+        <input type="text" id="sheetApiUrlInput" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:6px;" />
+        <div class="row-grid" style="margin-bottom:0;">
+          <button class="btn btn-sm btn-blue" onclick="saveSheetApiUrl()">💾 Save Sync URL</button>
+          <button class="btn btn-sm btn-outline" onclick="syncAllPendingIssues()">🔄 Sync Pending</button>
+        </div>
+        <div style="margin-top:6px;">
+          <button class="btn btn-sm btn-outline" style="width:100%;" onclick="pullStockFromSheet()">⬇️ Pull Live Stock from Sheet</button>
+        </div>
+        <div id="syncStatusText" class="meta" style="margin-top:6px;font-weight:700;color:#0f766e;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="stockModal">
+    <div class="modal-box">
+      <h3 id="stockModalTitle" style="margin:0 0 10px;">Edit Stock Item (Admin)</h3>
+      <input type="hidden" id="editOrigPart" />
+      <div class="fg"><label>Part Number</label><input type="text" id="mPart" style="text-transform:uppercase;" /></div>
+      <div class="fg"><label>Part Description</label><input type="text" id="mDesc" /></div>
+      <div class="row-grid">
+        <div class="fg"><label>Opening / Sent Qty</label><input type="number" id="mSent" step="any" min="0" /></div>
+        <div class="fg"><label>Bin Location</label><input type="text" id="mBin" style="text-transform:uppercase;" /></div>
+      </div>
+      <div class="row-grid">
+        <div class="fg"><label>DDL Cost (₹)</label><input type="number" id="mDdl" step="any" min="0" /></div>
+        <div class="fg"><label>MRP (₹)</label><input type="number" id="mMrp" step="any" min="0" /></div>
+      </div>
+      <div class="row-grid" style="margin-top:6px;">
+        <button class="btn btn-outline" onclick="closeStockModal()">Cancel</button>
+        <button class="btn btn-green" onclick="saveStockModal()">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="modal" id="scanModal">
+    <div class="modal-box" style="max-width:420px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 style="margin:0;font-size:15px;">📷 Scan Part Barcode / QR</h3>
+        <button class="btn btn-sm btn-red" onclick="closeScanner()">✖ Close</button>
+      </div>
+      <div id="qr-reader" style="width:100%;border-radius:10px;overflow:hidden;background:#000;"></div>
+      <div class="meta" style="margin-top:8px;text-align:center;">Point camera at the Maruti Suzuki part label barcode or QR code.</div>
+    </div>
+  </div>
+
+  <div class="nav">
+    <button class="nav-btn active" id="n-stock" onclick="switchTab('stock')">📦<span>Stock</span></button>
+    <button class="nav-btn" id="n-issue" onclick="switchTab('issue')">🧾<span>Issue &amp; Bill</span></button>
+    <button class="nav-btn" id="n-reorder" onclick="switchTab('reorder')">⚠️<span>Reorder</span></button>
+    <button class="nav-btn" id="n-closing" onclick="switchTab('closing')">📊<span>Closing</span></button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const SEED_STOCK = [{"part": "16510M73070", "desc": "FILTER ASSY OIL", "ddl": 81.31, "mrp": 115.0, "sent": 4.0, "bin": "CH01A01"}, {"part": "16510M68K20", "desc": "FILTER ASSY OIL", "ddl": 75.82, "mrp": 105.0, "sent": 10.0, "bin": "CH01A01"}, {"part": "16510M65L10", "desc": "FILTER ASSYOIL", "ddl": 74.75, "mrp": 105.0, "sent": 10.0, "bin": "CH01A01"}, {"part": "16510M86J20", "desc": "ELEMENT OIL FILTER", "ddl": 284.23, "mrp": 399.0, "sent": 4.0, "bin": "CH01A01"}, {"part": "13780M76SA0", "desc": "ELEMENTAIR CLEANER", "ddl": 194.42, "mrp": 265.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M81R10", "desc": "ELEMENTAIR CLEANER", "ddl": 216.67, "mrp": 299.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M83B00", "desc": "FILTER COMPAIR CLNR", "ddl": 184.07, "mrp": 270.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M79F00", "desc": "ELEMENT AIR CLEANER", "ddl": 219.25, "mrp": 310.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "13780M86J00", "desc": "ELEMENTAIR CLEANER", "ddl": 211.74, "mrp": 299.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M83K00", "desc": "ELEMENTAIR CLEANER", "ddl": 173.4, "mrp": 245.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M69R00", "desc": "ELEMENTAIR CLEANER", "ddl": 208.21, "mrp": 299.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M74L00", "desc": ".ELEMENT", "ddl": 230.28, "mrp": 325.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M72R00", "desc": ".ELEMENT", "ddl": 229.75, "mrp": 320.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M75T00", "desc": "ELEMENTAIR CLEANER", "ddl": 227.43, "mrp": 310.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M79201", "desc": "FILTER AIR CLEANER", "ddl": 187.53, "mrp": 265.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M75J00", "desc": "ELEMENTAIR CLEANER", "ddl": 187.53, "mrp": 265.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M78T00", "desc": "ELEMENT", "ddl": 256.78, "mrp": 350.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M68PA0", "desc": "ELEMENTAIR CLEANER", "ddl": 226.93, "mrp": 320.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M68P01", "desc": "ELEMENT AIR CLEANER", "ddl": 219.59, "mrp": 310.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M56RA0", "desc": "ELEMENTAIR CLEANER", "ddl": 247.27, "mrp": 340.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M67L00", "desc": "ELEMENTAIR CLEANER", "ddl": 159.36, "mrp": 225.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M62S00", "desc": "ELEMENTAIR CLEANER", "ddl": 207.27, "mrp": 285.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M53T50", "desc": "ELEMENTAIR CLEANER", "ddl": 209.09, "mrp": 285.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M50R00", "desc": "ELEMENTAIR CLEANER", "ddl": 335.71, "mrp": 480.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M69P00", "desc": ".ELEMENT AIR CLEANER", "ddl": 340.2, "mrp": 480.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M65L00", "desc": "ELEMENTAIR CLEANER", "ddl": 211.38, "mrp": 310.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M76M00", "desc": "ELEMENTAIR CLEANER", "ddl": 148.82, "mrp": 210.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M65M00", "desc": ".ELEMENTAIR CLEANER", "ddl": 211.98, "mrp": 305.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "13780M82P50", "desc": "ELEMENTAIR CLEANER", "ddl": 282.91, "mrp": 399.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "42420M82P00", "desc": "JOINT COMPFR STABILIZER BAR", "ddl": 399.41, "mrp": 585.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "42420M78L02", "desc": "JOINT COMPFR STABILIZER BAR", "ddl": 368.69, "mrp": 540.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "42420M55K02", "desc": "JOINT COMPFR STABILIZER BAR", "ddl": 351.36, "mrp": 515.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "42420M68P00", "desc": "JOINTSTABILIZER BAR", "ddl": 358.19, "mrp": 525.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "42420M75J02", "desc": "JOINT COMPFR STABILIZER BAR", "ddl": 409.54, "mrp": 600.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "55810M77P01", "desc": ".PAD SET", "ddl": 1053.29, "mrp": 1650.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "55810M78T00", "desc": "KIT PAD ASSY", "ddl": 1067.82, "mrp": 1490.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "55810M65M00", "desc": "PAD SETDISC BRAKE", "ddl": 1963.52, "mrp": 2800.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "55810M62S00", "desc": "PAD SET", "ddl": 1207.95, "mrp": 1700.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "55810M72R01", "desc": "PAD SET", "ddl": 2349.21, "mrp": 3350.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "55810M79F10", "desc": "PAD SET FRONT BRAKE (55210M79F10-4P", "ddl": 1606.16, "mrp": 2380.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "55810M81R00", "desc": "PAD SET", "ddl": 1432.4, "mrp": 1999.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "55210M79G10", "desc": "PAD FR DISC BRAKE ALTO", "ddl": 171.86, "mrp": 245.0, "sent": 8.0, "bin": "CH01A01"}, {"part": "55200M50830A", "desc": "PAD DISC BRAKE", "ddl": 179.02, "mrp": 255.0, "sent": 8.0, "bin": "CH01A01"}, {"part": "55810M75J30", "desc": "PAD ASSY SET", "ddl": 1213.35, "mrp": 1730.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "55810M50S00", "desc": "PAD SET", "ddl": 1562.3, "mrp": 2199.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "55810M55R01", "desc": "PAD SET", "ddl": 1472.85, "mrp": 2100.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "55210M79F00", "desc": "PAD FR DISC BRAKE(1 PCS)", "ddl": 228.2, "mrp": 325.0, "sent": 8.0, "bin": "CH01A01"}, {"part": "55810M60M00", "desc": "PAD SET", "ddl": 2510.86, "mrp": 3580.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "15411M55KD0", "desc": "ELEMENTFUEL FILTER", "ddl": 913.52, "mrp": 1290.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "15410M72R50", "desc": "FILTER COMPFUEL", "ddl": 429.19, "mrp": 585.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "15412M86J00", "desc": "ELEMENT FUEL FILTER", "ddl": 1132.41, "mrp": 1600.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "15411M82P50", "desc": ".FUEL FILTER ELEMENT KIT", "ddl": 1204.72, "mrp": 1700.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "15410M797D2", "desc": "FILTER COMP FUEL", "ddl": 251.65, "mrp": 360.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "15410M75J01", "desc": "FILTER COMP FUEL", "ddl": 255.43, "mrp": 375.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "15410M65MC0", "desc": "FILTER COMPFUEL", "ddl": 396.74, "mrp": 550.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "15410M83B01", "desc": "FILTER COMPFUEL", "ddl": 222.88, "mrp": 320.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "15410M79F10", "desc": "FILTER COMP FUEL", "ddl": 240.67, "mrp": 340.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "15410M67L71", "desc": "FILTER COMP CNG", "ddl": 732.92, "mrp": 999.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "15410M68P00", "desc": "FILTER FUEL", "ddl": 212.13, "mrp": 299.0, "sent": 3.0, "bin": "CH01A01"}, {"part": "15414M60MA1", "desc": "CNG FILTER REPAIR KIT", "ddl": 506.33, "mrp": 715.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "16590M86J30", "desc": "PLUG ASSY OIL DRAIN", "ddl": 75.35, "mrp": 110.0, "sent": 10.0, "bin": "CH01A01"}, {"part": "09168M14015", "desc": "GASKETOIL DRAIN PLUG", "ddl": 10.4, "mrp": 15.0, "sent": 50.0, "bin": "CH01A01"}, {"part": "99000M25020", "desc": "GREASE CALIPER ASSY", "ddl": 26.44, "mrp": 39.0, "sent": 50.0, "bin": "CH01A01"}, {"part": "11519M73M00", "desc": "GASKET OIL DRAIN PLUG", "ddl": 5.31, "mrp": 8.0, "sent": 10.0, "bin": "CH01A01"}, {"part": "09247M12101", "desc": "PLUG", "ddl": 9.3, "mrp": 14.0, "sent": 10.0, "bin": "CH01A01"}, {"part": "11518M63J30", "desc": "PLUG OIL DRAIN", "ddl": 33.69, "mrp": 49.0, "sent": 30.0, "bin": "CH01A01"}, {"part": "990J0M999G9-060", "desc": "HANGING CARD PERFUME-BREEZE", "ddl": 58.02, "mrp": 80.0, "sent": 20.0, "bin": "CH01A01"}, {"part": "990J0M67LS0-010", "desc": "CABIN AIR FILTER", "ddl": 236.71, "mrp": 341.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "990J0M83KS0-010", "desc": "CABIN AIR FILTER", "ddl": 346.03, "mrp": 500.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "95860M81RB0", "desc": "CABIN AIR FILTER", "ddl": 232.59, "mrp": 331.5, "sent": 1.0, "bin": "CH01A01"}, {"part": "990J0M53MS0-010", "desc": "CABIN AIR FILTER", "ddl": 206.56, "mrp": 304.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "11518M78L00", "desc": "PLUG OIL DRAIN", "ddl": 24.22, "mrp": 35.0, "sent": 10.0, "bin": "CH01A01"}, {"part": "990J0M82PS0-010", "desc": "PM2.5 CABIN AIR FILTER", "ddl": 475.98, "mrp": 675.0, "sent": 4.0, "bin": "CH01A01"}, {"part": "990J0M56RS0-010", "desc": "CABIN AIR FILTER PM 2.5", "ddl": 462.97, "mrp": 650.0, "sent": 4.0, "bin": "CH01A01"}, {"part": "990J0M69RS0-010", "desc": "PM 2.5 AC FILTER", "ddl": 409.55, "mrp": 575.0, "sent": 2.0, "bin": "CH01A01"}, {"part": "17521M73M10", "desc": "BELT WATER PUMP", "ddl": 105.72, "mrp": 155.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17521M79F10", "desc": "BELT WATER PUMP", "ddl": 127.61, "mrp": 180.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17521M66T00", "desc": "BELTWATER PUMP", "ddl": 256.25, "mrp": 350.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17521M68PA0", "desc": "BELTWATER PUMP", "ddl": 136.53, "mrp": 200.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17522M52T00", "desc": "BELTGENERATOR", "ddl": 424.89, "mrp": 600.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17522M52TA0", "desc": "BELTGENERATOR", "ddl": 128.2, "mrp": 180.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17522M75T00", "desc": "BELTGENERATOR", "ddl": 363.27, "mrp": 510.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17521M52T00", "desc": "BELTWATER PUMP", "ddl": 270.9, "mrp": 370.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17521M53M00", "desc": "BELTWATER PUMP", "ddl": 120.49, "mrp": 170.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17521M68P00", "desc": "BELT WATER PUMP", "ddl": 226.9, "mrp": 320.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17521M65L50", "desc": "BELTWATER PUMP", "ddl": 180.83, "mrp": 265.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17521M79MA0", "desc": "BELTWATER PUMP", "ddl": 341.23, "mrp": 500.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17521M75M10", "desc": "BELT WATER PUMP", "ddl": 175.72, "mrp": 240.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "95141M86JB0", "desc": "BELTCOMPRESSOR", "ddl": 324.16, "mrp": 475.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17521-72RB0", "desc": "BELT WATER PUMP", "ddl": 1098.47, "mrp": 1530.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17521-81P00", "desc": "BELTWATER PUMP", "ddl": 519.83, "mrp": 710.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17521M75M00", "desc": "BELT WATER PUMP", "ddl": 61.48, "mrp": 90.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "17521M61A10", "desc": "BELT WATER PUMP", "ddl": 109.19, "mrp": 160.0, "sent": 1.0, "bin": "CH01A01"}, {"part": "99000M24120-579", "desc": "BRAKE FLUID GC1500AA (500 ML PACK)", "ddl": 269.63, "mrp": 399.0, "sent": 24.0, "bin": "CH01A01"}, {"part": "99000M24120-966", "desc": "COOLANT PREMIX GOLDEN YELLOW", "ddl": 382.86, "mrp": 599.0, "sent": 8.0, "bin": "CH01A01"}, {"part": "99000M24120-965", "desc": "COOLANT PREMIX GREEN", "ddl": 479.36, "mrp": 750.0, "sent": 4.0, "bin": "CH01A01"}, {"part": "99999M75W90-TTL", "desc": "MGGO(75W90)-TOTAL", "ddl": 380.68, "mrp": 516.0, "sent": 20.0, "bin": "CH01A01"}, {"part": "99999M05W30-TTL", "desc": "MGO(5W30)-TOTAL", "ddl": 346.01, "mrp": 469.0, "sent": 20.0, "bin": "CH01A01"}, {"part": "9999EM0W16F-IOC", "desc": "ECSTAR PETROL 0W16 FE-IOCL", "ddl": 541.32, "mrp": 760.0, "sent": 50.0, "bin": "CH01A01"}, {"part": "99999MN0W20-IOC", "desc": "ECSTAR NEXA 0W20 PETROL - IOC", "ddl": 406.7, "mrp": 571.0, "sent": 20.0, "bin": "CH01A01"}, {"part": "9999EMD5W30-IOC", "desc": "ECSTAR DIESEL 5W30 -IOCL", "ddl": 519.24, "mrp": 729.0, "sent": 30.0, "bin": "CH01A01"}, {"part": "990J0M999H2-250", "desc": "SCREEN WASH 50ML", "ddl": 12.62, "mrp": 19.0, "sent": 50.0, "bin": "CH01A01"}];
+    const LS_STOCK = 'chd_app_stock_v1';
+    const LS_ISSUES = 'chd_app_issues_v1';
+    const LS_ADMIN = 'chd_app_admin_v1';
+    const LS_API_URL = 'chd_sheet_api_url_v1';
+    const ADMIN_PIN = '7020';
+    const DEFAULT_SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbxI3KJB4yTPZDuIphPCBoTKAkMl3gIOkWgUJOoiJ-rZ6Ptogo-oSZrG60PA4pfL1IhA/exec';
+
+    let isAdmin = localStorage.getItem(LS_ADMIN) === '1';
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => el.style.display = 'none', 2600);
+    }
+
+    function applyRoleUI() {
+      const btn = document.getElementById('roleBtn');
+      const sub = document.getElementById('roleSub');
+      if (isAdmin) {
+        document.body.classList.add('is-admin');
+        btn.textContent = '🔓 Admin';
+        btn.classList.add('admin');
+        sub.textContent = 'Admin Mode · Full Edit & Delete Access';
+      } else {
+        document.body.classList.remove('is-admin');
+        btn.textContent = '🔒 Staff';
+        btn.classList.remove('admin');
+        sub.textContent = 'Staff Mode · View & Issue Only';
+      }
+      renderStock();
+      renderIssues();
+    }
+
+    function toggleAdminMode() {
+      if (isAdmin) {
+        isAdmin = false;
+        localStorage.setItem(LS_ADMIN, '0');
+        applyRoleUI();
+        toast('Switched to Staff Mode');
+        return;
+      }
+      const pin = prompt('Enter Admin PIN to unlock Edit & Delete controls:');
+      if (pin === ADMIN_PIN) {
+        isAdmin = true;
+        localStorage.setItem(LS_ADMIN, '1');
+        applyRoleUI();
+        toast('Admin Mode unlocked');
+      } else if (pin !== null) {
+        toast('Incorrect Admin PIN');
+      }
+    }
+
+    function loadStock() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(LS_STOCK) || 'null');
+        if (Array.isArray(saved) && saved.length) return saved;
+      } catch (e) {}
+      const init = SEED_STOCK.map(x => ({ ...x, issued: 0 }));
+      localStorage.setItem(LS_STOCK, JSON.stringify(init));
+      return init;
+    }
+
+    function loadIssues() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(LS_ISSUES) || 'null');
+        return Array.isArray(saved) ? saved : [];
+      } catch (e) { return []; }
+    }
+
+    let stock = loadStock();
+    let issues = loadIssues();
+
+    function saveAll() {
+      localStorage.setItem(LS_STOCK, JSON.stringify(stock));
+      localStorage.setItem(LS_ISSUES, JSON.stringify(issues));
+      updateKPIs();
+    }
+
+    function balQty(item) {
+      return Number(Math.max(0, Number(item.sent || 0) - Number(item.issued || 0)).toFixed(2));
+    }
+
+    function updateKPIs() {
+      const totalSkus = stock.length;
+      const totalBal = Number(stock.reduce((s, x) => s + balQty(x), 0).toFixed(2));
+      const reorderCnt = stock.filter(x => balQty(x) <= 2).length;
+      const todayStr = new Date().toLocaleDateString('en-IN');
+      const todayMrp = issues
+        .filter(i => i.date === todayStr)
+        .reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+
+      document.getElementById('kSkus').textContent = totalSkus;
+      document.getElementById('kBal').textContent = totalBal;
+      document.getElementById('kReorder').textContent = reorderCnt;
+      document.getElementById('kIssueMrp').textContent = '₹' + todayMrp.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach(t => t.style.display = 'none');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).style.display = 'block';
+      document.getElementById('n-' + name).classList.add('active');
+      if (name === 'stock') renderStock();
+      if (name === 'issue') { renderIssues(); renderJcBill(); }
+      if (name === 'reorder') renderReorder();
+      if (name === 'closing') { renderClosing(); updateSyncStatusUI(); }
+    }
+
+    function renderStock() {
+      const q = (document.getElementById('stockSearch').value || '').trim().toUpperCase();
+      const mode = document.getElementById('stockFilter').value;
+      const list = stock.filter(x => {
+        const b = balQty(x);
+        if (mode === 'IN' && b <= 2) return false;
+        if (mode === 'REORDER' && b > 2) return false;
+        if (mode === 'ZERO' && b > 0) return false;
+        if (!q) return true;
+        return x.part.includes(q) || String(x.desc || '').toUpperCase().includes(q) || String(x.bin || '').includes(q);
+      });
+      const box = document.getElementById('stockList');
+      if (!list.length) { box.innerHTML = '<div class="card">No matching parts found.</div>'; return; }
+      box.innerHTML = list.map(x => {
+        const b = balQty(x);
+        const cls = b <= 0 ? 'zero' : (b <= 2 ? 'low' : '');
+        const bCls = b <= 0 ? 'b-zero' : (b <= 2 ? 'b-low' : 'b-ok');
+        const bTxt = b <= 0 ? 'REORDER NOW (0 STK)' : (b <= 2 ? 'LOW STOCK' : 'IN STOCK');
+        return `
+          <div class="part-card ${cls}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <b style="font-size:14.5px;">${x.part}</b>
+              <span class="badge ${bCls}">${bTxt}</span>
+            </div>
+            <div class="meta">${x.desc} · Bin: <b>${x.bin || 'CH01A01'}</b></div>
+            <div class="metrics-grid">
+              <div><div class="m-lbl">Opening / Sent</div><div class="m-val">${Number(x.sent || 0)}</div></div>
+              <div><div class="m-lbl">Issued</div><div class="m-val" style="color:var(--accent);">${Number(x.issued || 0)}</div></div>
+              <div><div class="m-lbl">Balance Stock</div><div class="m-val" style="color:${b <= 0 ? 'var(--red)' : (b <= 2 ? 'var(--amber)' : 'var(--green)')};">${b}</div></div>
+            </div>
+            <div class="price-row">
+              <span>DDL Cost: <b>₹${Number(x.ddl || 0).toFixed(2)}</b></span>
+              <span>MRP: <b>₹${Number(x.mrp || 0).toFixed(2)}</b></span>
+            </div>
+            ${isAdmin ? `<div style="margin-top:8px;">
+              <button class="btn btn-sm btn-outline" style="width:100%;" onclick="openStockModal('${x.part}')">✏️ Edit Stock</button>
+            </div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openStockModal(partCode) {
+      if (!isAdmin) { toast('Unlock Admin Mode first'); return; }
+      const hit = partCode ? stock.find(x => x.part === partCode) : null;
+      document.getElementById('stockModalTitle').textContent = hit ? `Edit Part: ${hit.part}` : 'Add New Stock Part';
+      document.getElementById('editOrigPart').value = hit ? hit.part : '';
+      document.getElementById('mPart').value = hit ? hit.part : '';
+      document.getElementById('mDesc').value = hit ? hit.desc : '';
+      document.getElementById('mSent').value = hit ? hit.sent : 1;
+      document.getElementById('mBin').value = hit ? (hit.bin || 'CH01A01') : 'CH01A01';
+      document.getElementById('mDdl').value = hit ? hit.ddl : 0;
+      document.getElementById('mMrp').value = hit ? hit.mrp : 0;
+      document.getElementById('stockModal').style.display = 'flex';
+    }
+
+    function closeStockModal() {
+      document.getElementById('stockModal').style.display = 'none';
+    }
+
+    function saveStockModal() {
+      if (!isAdmin) { toast('Admin access required'); return; }
+      const orig = (document.getElementById('editOrigPart').value || '').trim().toUpperCase();
+      const part = (document.getElementById('mPart').value || '').trim().toUpperCase();
+      const desc = (document.getElementById('mDesc').value || '').trim();
+      const sent = Number(document.getElementById('mSent').value || 0);
+      const bin = (document.getElementById('mBin').value || '').trim().toUpperCase() || 'CH01A01';
+      const ddl = Number(document.getElementById('mDdl').value || 0);
+      const mrp = Number(document.getElementById('mMrp').value || 0);
+      if (!part) { toast('Part Number is required'); return; }
+
+      if (orig) {
+        const hit = stock.find(x => x.part === orig);
+        if (hit) {
+          hit.part = part; hit.desc = desc; hit.sent = sent; hit.bin = bin; hit.ddl = ddl; hit.mrp = mrp;
+        }
+        toast(`Updated ${part}`);
+      } else {
+        if (stock.some(x => x.part === part)) { toast('Part already exists'); return; }
+        stock.unshift({ part, desc, sent, issued: 0, bin, ddl, mrp });
+        toast(`Added ${part}`);
+      }
+      saveAll();
+      closeStockModal();
+      renderStock();
+    }
+
+    function previewPartInfo() {
+      const p = (document.getElementById('issPart').value || '').trim().toUpperCase();
+      const hit = stock.find(x => x.part === p);
+      const prev = document.getElementById('issPreview');
+      if (!hit) {
+        prev.textContent = p ? 'Part not found in stock list (you can still record a manual issue).' : 'Enter Part Number to auto-load description, DDL cost, MRP, and available balance.';
+        return;
+      }
+      prev.innerHTML = `${hit.desc} · DDL: <b>₹${hit.ddl}</b> · MRP: <b>₹${hit.mrp}</b> · Balance: <b>${balQty(hit)}</b> · Bin: <b>${hit.bin}</b>`;
+    }
+
+    function saveIssue() {
+      const part = (document.getElementById('issPart').value || '').trim().toUpperCase();
+      const qty = Number(document.getElementById('issQty').value || 0);
+      if (!part || qty <= 0) { toast('Enter valid Part Number and Quantity'); return; }
+      const hit = stock.find(x => x.part === part);
+      const ddl = hit ? hit.ddl : 0;
+      const mrp = hit ? hit.mrp : 0;
+      const desc = hit ? hit.desc : 'Manual Part';
+      const bin = hit ? hit.bin : '-';
+
+      if (hit) {
+        hit.issued = Number((Number(hit.issued || 0) + qty).toFixed(2));
+      }
+      const rec = {
+        id: 'ISS_' + Date.now(),
+        date: new Date().toLocaleDateString('en-IN'),
+        part, desc, bin, qty,
+        ddl, mrp,
+        amtDdl: Number((qty * ddl).toFixed(2)),
+        amtMrp: Number((qty * mrp).toFixed(2)),
+        remBal: hit ? balQty(hit) : 0,
+        jc: (document.getElementById('issJc').value || '').trim().toUpperCase() || '-',
+        mode: document.getElementById('issMode').value,
+        staff: (document.getElementById('issStaff').value || '').trim() || 'Staff',
+        remark: (document.getElementById('issRemark').value || '').trim(),
+        synced: false
+      };
+      issues.unshift(rec);
+      saveAll();
+      pushIssueToSheet(rec);
+      document.getElementById('issPart').value = '';
+      document.getElementById('issQty').value = '1';
+      document.getElementById('issPreview').textContent = 'Saved! Stock balance updated.';
+      toast(`Issued ${part} × ${qty}`);
+      renderIssues();
+      if (rec.jc !== '-') {
+        document.getElementById('jcLookupInput').value = rec.jc;
+        renderJcBill();
+      }
+    }
+
+    function deleteIssueAdmin(issueId) {
+      if (!isAdmin) { toast('Admin access required to delete issues'); return; }
+      const hitIssue = issues.find(i => i.id === issueId);
+      if (!hitIssue) return;
+      if (!confirm(`Delete issue ${hitIssue.part} × ${hitIssue.qty} (JC: ${hitIssue.jc}) and restore stock balance?`)) return;
+
+      const stkItem = stock.find(x => x.part === hitIssue.part);
+      if (stkItem) {
+        stkItem.issued = Number(Math.max(0, Number(stkItem.issued || 0) - Number(hitIssue.qty || 0)).toFixed(2));
+      }
+      issues = issues.filter(i => i.id !== issueId);
+      saveAll();
+      renderIssues();
+      renderJcBill();
+      renderStock();
+
+      const url = getSheetApiUrl();
+      if (url) {
+        fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'delete_issue',
+            date: hitIssue.date,
+            part: hitIssue.part,
+            qty: hitIssue.qty,
+            jc: hitIssue.jc
+          })
+        }).catch(() => {});
+      }
+      toast(`Deleted ${hitIssue.part} & synced to Sheet`);
+    }
+
+    function clearAllIssuesAdmin() {
+      if (!isAdmin) { toast('Admin access required'); return; }
+      if (!issues.length) { toast('No issued entries to clear'); return; }
+      if (!confirm('Clear ALL trial issues and reset every part issued qty to 0?')) return;
+      stock.forEach(x => { x.issued = 0; });
+      issues = [];
+      saveAll();
+      renderIssues();
+      renderJcBill();
+      renderStock();
+
+      const url = getSheetApiUrl();
+      if (url) {
+        fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'clear_issues' })
+        }).catch(() => {});
+      }
+      toast('All trial issues cleared & synced to Sheet');
+    }
+
+    function renderIssues() {
+      const box = document.getElementById('issueLogList');
+      if (!issues.length) { box.innerHTML = '<div class="card meta">No parts issued yet.</div>'; return; }
+      box.innerHTML = issues.slice(0, 50).map(i => `
+        <div class="card" style="padding:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <b>${i.part} × ${i.qty}</b>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <b>₹${Number(i.amtMrp).toFixed(0)}</b>
+              ${isAdmin ? `<button class="btn btn-sm btn-red" style="padding:3px 7px;font-size:10.5px;" onclick="deleteIssueAdmin('${i.id}')">🗑️ Delete</button>` : ''}
+            </div>
+          </div>
+          <div class="meta">${i.desc} · JC: <b>${i.jc}</b> · ${i.mode} · Balance Left: <b>${i.remBal}</b></div>
+        </div>
+      `).join('');
+    }
+
+    function renderJcBill() {
+      const jc = (document.getElementById('jcLookupInput').value || '').trim().toUpperCase();
+      const box = document.getElementById('jcBillBox');
+      if (!jc) { box.textContent = 'Enter a Vehicle / JC Number to view all issued parts and total bill amount.'; return; }
+      const rows = issues.filter(i => i.jc === jc);
+      if (!rows.length) { box.textContent = `No issued parts found for ${jc}.`; return; }
+      const totMrp = rows.reduce((s, r) => s + Number(r.amtMrp || 0), 0);
+      const totDdl = rows.reduce((s, r) => s + Number(r.amtDdl || 0), 0);
+      box.innerHTML = `<b>Vehicle / JC: ${jc}</b> (${rows.length} parts)<br>` +
+        rows.map((r, idx) => `${idx + 1}. ${r.part} × ${r.qty} = ₹${Number(r.amtMrp).toFixed(2)}`).join('<br>') +
+        `<hr style="border:none;border-top:1px dashed #86efac;margin:6px 0;">` +
+        `<b>Total Bill (MRP): ₹${totMrp.toFixed(2)}</b> · DDL Ref: ₹${totDdl.toFixed(2)}`;
+    }
+
+    function getSheetApiUrl() {
+      const saved = (localStorage.getItem(LS_API_URL) || '').trim();
+      return saved || DEFAULT_SHEET_API_URL;
+    }
+
+    function updateSyncStatusUI() {
+      const el = document.getElementById('syncStatusText');
+      const inp = document.getElementById('sheetApiUrlInput');
+      const url = getSheetApiUrl();
+      if (inp) inp.value = url;
+      if (!el) return;
+      const pending = issues.filter(i => !i.synced).length;
+      if (!url) {
+        el.textContent = 'Sync URL not set (Offline mode · saved locally on phone).';
+      } else {
+        el.textContent = pending > 0 ? `Connected · ${pending} issue(s) pending sync` : 'Connected · All issues synced to Google Sheet';
+      }
+    }
+
+    function saveSheetApiUrl() {
+      if (!isAdmin) { toast('Admin access required'); return; }
+      const val = (document.getElementById('sheetApiUrlInput').value || '').trim();
+      localStorage.setItem(LS_API_URL, val);
+      updateSyncStatusUI();
+      toast(val ? 'Sheet Sync URL saved' : 'Sync URL cleared');
+    }
+
+    async function pushIssueToSheet(rec) {
+      const url = getSheetApiUrl();
+      if (!url) return false;
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'add_issue',
+            date: rec.date,
+            part: rec.part,
+            qty: rec.qty,
+            jc: rec.jc,
+            mode: rec.mode,
+            staff: rec.staff,
+            remark: rec.remark
+          })
+        });
+        rec.synced = true;
+        saveAll();
+        updateSyncStatusUI();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function pullStockFromSheet() {
+      const url = getSheetApiUrl();
+      if (!url) { toast('Sync URL missing'); return; }
+      try {
+        toast('Pulling live stock from Sheet...');
+        const res = await fetch(url + '?action=get_stock');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (Array.isArray(data.stock) && data.stock.length) {
+          stock = data.stock;
+          saveAll();
+          renderStock();
+          toast('Stock refreshed from Sheet (' + stock.length + ' parts)');
+        }
+      } catch (e) {
+        toast('Live GET not enabled yet (POST sync still works)');
+      }
+    }
+
+    async function syncAllPendingIssues() {
+      if (!isAdmin) { toast('Admin access required'); return; }
+      const url = getSheetApiUrl();
+      if (!url) { toast('Enter Apps Script Web App URL first'); return; }
+      const pending = issues.filter(i => !i.synced);
+      if (!pending.length) { toast('All issues already synced'); return; }
+      toast(`Syncing ${pending.length} issue(s)...`);
+      for (const rec of pending) {
+        await pushIssueToSheet(rec);
+      }
+      toast(`Synced ${pending.length} issue(s)`);
+      updateSyncStatusUI();
+    }
+
+    async function renderHtmlCardToShare(htmlInner, fileName, titleText) {
+      if (typeof html2canvas !== 'function') {
+        toast('Image library unavailable. Check internet connection.');
+        return;
+      }
+      toast('Creating HD Image...');
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:fixed;left:-9999px;top:0;width:680px;background:#ffffff;padding:20px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;z-index:-1;';
+      wrap.innerHTML = htmlInner;
+      document.body.appendChild(wrap);
+      try {
+        const canvas = await html2canvas(wrap, { scale: 3, useCORS: true, backgroundColor: '#ffffff', windowWidth: 720 });
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/png', 1.0));
+        if (!blob) return;
+        const file = new File([blob], fileName, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: titleText });
+        } else {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = fileName;
+          a.click();
+          toast('HD Image downloaded');
+        }
+      } catch (e) {
+        if (e && e.name !== 'AbortError') toast('Error creating image');
+      } finally {
+        document.body.removeChild(wrap);
+      }
+    }
+
+    async function shareJcBillImageHD() {
+      const jc = (document.getElementById('jcLookupInput').value || '').trim().toUpperCase();
+      const rows = issues.filter(i => i.jc === jc);
+      if (!rows.length) { toast('Enter a valid Vehicle / JC No'); return; }
+      const totMrp = rows.reduce((s, r) => s + Number(r.amtMrp || 0), 0);
+      const totDdl = rows.reduce((s, r) => s + Number(r.amtDdl || 0), 0);
+      const dateStr = rows[0].date || new Date().toLocaleDateString('en-IN');
+
+      const cardHtml = `
+        <div style="border:3px solid #0f766e;border-radius:14px;padding:18px;background:#ffffff;">
+          <div style="text-align:center;border-bottom:2px dashed #94a3b8;padding-bottom:10px;margin-bottom:12px;">
+            <div style="font-weight:900;font-size:21px;color:#0f766e;">SHREE LAKSHMI CARS — CHITRADURGA</div>
+            <div style="font-weight:800;font-size:15px;color:#0f172a;margin-top:3px;">Spare Parts Bill / Estimate</div>
+            <div style="font-size:13px;color:#475569;margin-top:3px;">Vehicle / JC No: <b>${jc}</b> · Date: <b>${dateStr}</b></div>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:13.5px;border:1.5px solid #cbd5e1;">
+            <thead>
+              <tr style="background:#0f766e;color:#ffffff;">
+                <th style="padding:8px 6px;">#</th>
+                <th style="padding:8px 6px;text-align:left;">Part Number</th>
+                <th style="padding:8px 6px;text-align:left;">Description</th>
+                <th style="padding:8px 6px;">Qty</th>
+                <th style="padding:8px 6px;text-align:right;">MRP</th>
+                <th style="padding:8px 6px;text-align:right;">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r, i) => `
+                <tr style="border-bottom:1px solid #cbd5e1;background:${i % 2 === 1 ? '#f8fafc' : '#fff'};">
+                  <td style="padding:7px 6px;text-align:center;font-weight:700;">${i + 1}</td>
+                  <td style="padding:7px 6px;font-weight:900;white-space:nowrap;">${r.part}</td>
+                  <td style="padding:7px 6px;font-weight:600;">${r.desc}</td>
+                  <td style="padding:7px 6px;text-align:center;font-weight:800;">${r.qty}</td>
+                  <td style="padding:7px 6px;text-align:right;">₹${Number(r.mrp || 0).toFixed(2)}</td>
+                  <td style="padding:7px 6px;text-align:right;font-weight:900;color:#15803d;">₹${Number(r.amtMrp || 0).toFixed(2)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:10px 12px;background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;">
+            <div style="font-size:12.5px;color:#166534;font-weight:700;">Total Parts: ${rows.length} · DDL Ref: ₹${totDdl.toFixed(2)}</div>
+            <div style="font-size:20px;font-weight:900;color:#14532d;">Total MRP: ₹${totMrp.toFixed(2)}</div>
+          </div>
+        </div>
+      `;
+      await renderHtmlCardToShare(cardHtml, `Chitradurga_Bill_${jc}_HD.png`, `Chitradurga Bill - ${jc}`);
+    }
+
+    async function shareClosingImageHD() {
+      const cash = issues.filter(i => i.mode === 'Cash').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const upi = issues.filter(i => i.mode === 'UPI').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const credit = issues.filter(i => i.mode === 'Credit').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const ws = issues.filter(i => i.mode === 'Internal/Workshop').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const grandMrp = cash + upi + credit + ws;
+      const totBal = Number(stock.reduce((s, x) => s + balQty(x), 0).toFixed(2));
+      const zeroList = stock.filter(x => balQty(x) <= 0);
+      const lowList = stock.filter(x => balQty(x) > 0 && balQty(x) <= 2);
+      const dateStr = new Date().toLocaleDateString('en-IN');
+
+      const cardHtml = `
+        <div style="border:3px solid #0f172a;border-radius:14px;padding:18px;background:#ffffff;">
+          <div style="text-align:center;border-bottom:2px dashed #94a3b8;padding-bottom:10px;margin-bottom:12px;">
+            <div style="font-weight:900;font-size:21px;color:#0f172a;">SHREE LAKSHMI CARS — CHITRADURGA</div>
+            <div style="font-weight:800;font-size:15.5px;color:#0f766e;margin-top:3px;">Evening Closing Digest · ${dateStr}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px;">
+            <div style="background:#f0fdf4;border:1.5px solid #86efac;padding:10px;border-radius:10px;text-align:center;">
+              <div style="font-size:11.5px;font-weight:800;color:#15803d;">CASH COLLECTION</div>
+              <div style="font-size:20px;font-weight:900;color:#14532d;">₹${cash.toFixed(2)}</div>
+            </div>
+            <div style="background:#eff6ff;border:1.5px solid #93c5fd;padding:10px;border-radius:10px;text-align:center;">
+              <div style="font-size:11.5px;font-weight:800;color:#1d4ed8;">UPI COLLECTION</div>
+              <div style="font-size:20px;font-weight:900;color:#1e3a8a;">₹${upi.toFixed(2)}</div>
+            </div>
+            <div style="background:#fef3c7;border:1.5px solid #fcd34d;padding:10px;border-radius:10px;text-align:center;">
+              <div style="font-size:11.5px;font-weight:800;color:#b45309;">CREDIT / WORKSHOP</div>
+              <div style="font-size:19px;font-weight:900;color:#78350f;">₹${(credit + ws).toFixed(2)}</div>
+            </div>
+            <div style="background:#f1f5f9;border:1.5px solid #cbd5e1;padding:10px;border-radius:10px;text-align:center;">
+              <div style="font-size:11.5px;font-weight:800;color:#334155;">TOTAL ISSUE VALUE (MRP)</div>
+              <div style="font-size:20px;font-weight:900;color:#0f172a;">₹${grandMrp.toFixed(2)}</div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;font-size:12.5px;font-weight:800;">
+            <div style="background:#f8fafc;border:1px solid #cbd5e1;padding:8px;border-radius:8px;">Balance Qty<br><span style="font-size:16px;color:#0f766e;">${totBal}</span></div>
+            <div style="background:#fef2f2;border:1px solid #fecaca;padding:8px;border-radius:8px;">0-Stock SKUs<br><span style="font-size:16px;color:#dc2626;">${zeroList.length}</span></div>
+            <div style="background:#fffbeb;border:1px solid #fde68a;padding:8px;border-radius:8px;">Low Stock (1-2)<br><span style="font-size:16px;color:#d97706;">${lowList.length}</span></div>
+          </div>
+        </div>
+      `;
+      await renderHtmlCardToShare(cardHtml, `Chitradurga_Closing_${dateStr.replace(/[^0-9A-Z]/gi, '_')}_HD.png`, 'Chitradurga Evening Closing Report');
+    }
+
+    function shareJcBillWA() {
+      const jc = (document.getElementById('jcLookupInput').value || '').trim().toUpperCase();
+      const rows = issues.filter(i => i.jc === jc);
+      if (!rows.length) { toast('Enter a valid Vehicle / JC No'); return; }
+      const totMrp = rows.reduce((s, r) => s + Number(r.amtMrp || 0), 0);
+      const msg = [
+        `*Chitradurga Spares Bill — ${jc}*`,
+        ...rows.map((r, idx) => `${idx + 1}. *${r.part}* (${r.desc}) × ${r.qty} = ₹${Number(r.amtMrp).toFixed(2)}`),
+        `*Total: ₹${totMrp.toFixed(2)}*`
+      ].join('\n');
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+    }
+
+    function renderReorder() {
+      const list = stock.filter(x => balQty(x) <= 2);
+      const box = document.getElementById('reorderList');
+      if (!list.length) { box.innerHTML = '<div class="card">No low-stock items!</div>'; return; }
+      box.innerHTML = list.map(x => {
+        const b = balQty(x);
+        return `<div class="part-card ${b <= 0 ? 'zero' : 'low'}"><b>${x.part}</b> — Balance: <b>${b}</b> (Bin: ${x.bin})<div class="meta">${x.desc}</div></div>`;
+      }).join('');
+    }
+
+    function shareReorderWA() {
+      const list = stock.filter(x => balQty(x) <= 2);
+      if (!list.length) { toast('No reorder parts'); return; }
+      const msg = ['*Chitradurga Reorder List (Bal ≤ 2)*', ...list.map((x, i) => `${i + 1}. *${x.part}* — Bal: *${balQty(x)}* (${x.bin})`)].join('\n');
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+    }
+
+    function buildClosingText() {
+      const cash = issues.filter(i => i.mode === 'Cash').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const upi = issues.filter(i => i.mode === 'UPI').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const credit = issues.filter(i => i.mode === 'Credit').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const ws = issues.filter(i => i.mode === 'Internal/Workshop').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const reCnt = stock.filter(x => balQty(x) <= 2).length;
+      return [
+        `Date: ${new Date().toLocaleDateString('en-IN')}`,
+        `Total Issues: ${issues.length}`,
+        `Cash: ₹${cash.toFixed(2)} | UPI: ₹${upi.toFixed(2)}`,
+        `Credit: ₹${credit.toFixed(2)} | Workshop: ₹${ws.toFixed(2)}`,
+        `Low / 0-Stock Reorder SKUs: ${reCnt}`
+      ].join('\n');
+    }
+
+    function renderClosing() {
+      document.getElementById('closingText').textContent = buildClosingText();
+    }
+
+    function shareClosingWA() {
+      window.open('https://wa.me/?text=' + encodeURIComponent('*Chitradurga Evening Closing*\n' + buildClosingText()), '_blank');
+    }
+
+    function exportIssuesCSV() {
+      const rows = [['Date', 'Part No', 'Description', 'Bin', 'Qty', 'DDL', 'MRP', 'Amt DDL', 'Amt MRP', 'Rem Bal', 'JC', 'Mode', 'Staff']];
+      issues.forEach(i => rows.push([i.date, i.part, `"${i.desc}"`, i.bin, i.qty, i.ddl, i.mrp, i.amtDdl, i.amtMrp, i.remBal, i.jc, i.mode, i.staff]));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' }));
+      a.download = 'Chitradurga_Issues.csv';
+      a.click();
+    }
+
+    function exportBackupJSON() {
+      if (!isAdmin) { toast('Admin access required'); return; }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ stock, issues }, null, 2)], { type: 'application/json' }));
+      a.download = 'Chitradurga_Backup.json';
+      a.click();
+      toast('Backup downloaded');
+    }
+
+
+    let html5QrScanner = null;
+    function openScanner() {
+      const modal = document.getElementById('scanModal');
+      modal.style.display = 'flex';
+      if (typeof Html5Qrcode === 'undefined') {
+        toast('Scanner library loading... check internet');
+        return;
+      }
+      html5QrScanner = new Html5Qrcode('qr-reader');
+      html5QrScanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 250, height: 150 } },
+        (decodedText) => {
+          const clean = String(decodedText || '').trim().toUpperCase();
+          document.getElementById('issPart').value = clean;
+          previewPartInfo();
+          closeScanner();
+          toast('Scanned: ' + clean);
+        },
+        () => {}
+      ).catch(() => {
+        toast('Camera permission denied or unavailable');
+        closeScanner();
+      });
+    }
+
+    function closeScanner() {
+      const modal = document.getElementById('scanModal');
+      modal.style.display = 'none';
+      if (html5QrScanner) {
+        html5QrScanner.stop().then(() => {
+          html5QrScanner.clear();
+          html5QrScanner = null;
+        }).catch(() => { html5QrScanner = null; });
+      }
+    }
+
+    function previewReqInfo() {
+      const p = (document.getElementById('reqPart').value || '').trim().toUpperCase();
+      const hit = stock.find(x => x.part === p);
+      const el = document.getElementById('reqPreview');
+      if (!el) return;
+      el.textContent = hit ? `${hit.desc} · Current Bal: ${balQty(hit)} · MRP: ₹${hit.mrp}` : (p ? 'New / unlisted part request' : '');
+    }
+
+    function sendPartRequestToSheet() {
+      const part = (document.getElementById('reqPart').value || '').trim().toUpperCase();
+      const qty = Number(document.getElementById('reqQty').value || 1);
+      const note = (document.getElementById('reqNote').value || '').trim();
+      const priority = document.getElementById('reqPriority').value;
+      if (!part || qty <= 0) { toast('Enter Part Number & Qty'); return; }
+      const hit = stock.find(x => x.part === part);
+      const desc = hit ? hit.desc : 'Requested Part';
+      const url = getSheetApiUrl();
+      if (!url) { toast('Sync URL not set'); return; }
+      fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'request_part',
+          date: new Date().toLocaleDateString('en-IN'),
+          branch: 'Chitradurga',
+          part, desc, qty, priority, note
+        })
+      }).then(() => {
+        toast(`Request sent to DDLB702: ${part} × ${qty}`);
+        document.getElementById('reqPart').value = '';
+        document.getElementById('reqQty').value = '1';
+        document.getElementById('reqNote').value = '';
+        document.getElementById('reqPreview').textContent = '';
+      }).catch(() => toast('Error sending request'));
+    }
+
+    function sharePartRequestWA() {
+      const part = (document.getElementById('reqPart').value || '').trim().toUpperCase();
+      const qty = Number(document.getElementById('reqQty').value || 1);
+      const note = (document.getElementById('reqNote').value || '').trim();
+      const priority = document.getElementById('reqPriority').value;
+      if (!part) { toast('Enter Part Number first'); return; }
+      const hit = stock.find(x => x.part === part);
+      const msg = [
+        `*DDLB702 Part Request (from Chitradurga)*`,
+        `Part No: *${part}*`,
+        hit ? `Name: ${hit.desc}` : null,
+        `Qty Needed: *${qty}*`,
+        `Priority: *${priority}*`,
+        note ? `Note / Vehicle: ${note}` : null
+      ].filter(Boolean).join('\n');
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+    }
+
+    try {
+      updateKPIs();
+      applyRoleUI();
+      updateSyncStatusUI();
+    } catch (err) {
+      console.error(err);
+    }
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
