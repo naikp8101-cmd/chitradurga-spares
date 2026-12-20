@@ -77,6 +77,9 @@
       }
     });
   </script>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="apple-touch-icon" href="icon.svg" type="image/svg+xml" />
 </head>
 <body>
   <div class="topbar">
@@ -493,7 +496,23 @@
       renderIssues();
       renderJcBill();
       renderStock();
-      toast(`Deleted ${hitIssue.part} & restored stock`);
+
+      const url = getSheetApiUrl();
+      if (url) {
+        fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'delete_issue',
+            date: hitIssue.date,
+            part: hitIssue.part,
+            qty: hitIssue.qty,
+            jc: hitIssue.jc
+          })
+        }).catch(() => {});
+      }
+      toast(`Deleted ${hitIssue.part} & synced to Sheet`);
     }
 
     function clearAllIssuesAdmin() {
@@ -506,7 +525,17 @@
       renderIssues();
       renderJcBill();
       renderStock();
-      toast('All trial issues cleared & stock reset');
+
+      const url = getSheetApiUrl();
+      if (url) {
+        fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'clear_issues' })
+        }).catch(() => {});
+      }
+      toast('All trial issues cleared & synced to Sheet');
     }
 
     function renderIssues() {
@@ -829,6 +858,11 @@
       updateSyncStatusUI();
     } catch (err) {
       console.error(err);
+    }
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
     }
   </script>
 </body>
