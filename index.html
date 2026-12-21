@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Chitradurga Spares App v9 (No-DMS)</title>
+  <title>Chitradurga Spares App v10</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
     :root {
@@ -365,6 +365,11 @@
       updateKPIs();
     }
 
+    function todayIssues() {
+      const todayStr = new Date().toLocaleDateString('en-IN');
+      return issues.filter(i => i.date === todayStr);
+    }
+
     function balQty(item) {
       return Number(Math.max(0, Number(item.sent || 0) - Number(item.issued || 0)).toFixed(2));
     }
@@ -660,7 +665,7 @@
       if (!url) {
         el.textContent = 'Sync URL not set (Offline mode · saved locally on phone).';
       } else {
-        el.textContent = pending > 0 ? `Connected · ${pending} issue(s) pending sync` : 'Connected · All issues synced to Google Sheet';
+        el.textContent = navigator.onLine === false ? `Offline · ${pending} issue(s) will auto-sync when internet returns` : pending > 0 ? `Connected · ${pending} issue(s) pending sync` : 'Connected · All issues synced to Google Sheet';
       }
     }
 
@@ -675,6 +680,7 @@
     async function pushIssueToSheet(rec) {
       const url = getSheetApiUrl();
       if (!url) return false;
+      if (navigator.onLine === false) { updateSyncStatusUI(); return false; }
       try {
         await fetch(url, {
           method: 'POST',
@@ -746,7 +752,9 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         if (data && data.ok && Array.isArray(data.issues)) {
-          issues = data.issues;
+          const pendingLocal = issues.filter(i => i.synced === false);
+          const fromSheet = data.issues.map(i => ({ ...i, synced: true }));
+          issues = pendingLocal.concat(fromSheet);
           saveAll();
           renderIssues();
           renderJcBill();
@@ -765,6 +773,21 @@
         toast(okIss ? 'Stock & JC Issues synced from Sheet ✅' : 'Stock synced (check get_issues deploy)');
       }
     }
+
+    let _autoSyncing = false;
+    async function autoSyncPending() {
+      if (_autoSyncing || navigator.onLine === false || !getSheetApiUrl()) return;
+      const pending = issues.filter(i => i.synced === false);
+      if (!pending.length) return;
+      _autoSyncing = true;
+      let ok = 0;
+      for (const rec of pending) { if (await pushIssueToSheet(rec)) ok++; }
+      _autoSyncing = false;
+      updateSyncStatusUI();
+      if (ok) toast(`Auto-synced ${ok} pending issue(s) ✅`);
+    }
+    window.addEventListener('online', autoSyncPending);
+    setInterval(autoSyncPending, 60000);
 
     async function syncAllPendingIssues() {
       if (!isAdmin) { toast('Admin access required'); return; }
@@ -860,10 +883,10 @@
     }
 
     async function shareClosingImageHD() {
-      const cash = issues.filter(i => i.mode === 'Cash').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
-      const upi = issues.filter(i => i.mode === 'UPI').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
-      const credit = issues.filter(i => i.mode === 'Credit').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
-      const ws = issues.filter(i => i.mode === 'Internal/Workshop').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const cash = todayIssues().filter(i => i.mode === 'Cash').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const upi = todayIssues().filter(i => i.mode === 'UPI').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const credit = todayIssues().filter(i => i.mode === 'Credit').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const ws = todayIssues().filter(i => i.mode === 'Internal/Workshop').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
       const grandMrp = cash + upi + credit + ws;
       const totBal = Number(stock.reduce((s, x) => s + balQty(x), 0).toFixed(2));
       const zeroList = stock.filter(x => balQty(x) <= 0);
@@ -874,7 +897,7 @@
         <div style="border:3px solid #0f172a;border-radius:14px;padding:18px;background:#ffffff;">
           <div style="text-align:center;border-bottom:2px dashed #94a3b8;padding-bottom:10px;margin-bottom:12px;">
             <div style="font-weight:900;font-size:21px;color:#0f172a;">SHREE LAKSHMI CARS — CHITRADURGA</div>
-            <div style="font-weight:800;font-size:15.5px;color:#0f766e;margin-top:3px;">Evening Closing Digest · ${dateStr}</div>
+            <div style="font-weight:800;font-size:15.5px;color:#0f766e;margin-top:3px;">Evening Closing Digest · ${dateStr} (Today)</div>
           </div>
           <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px;">
             <div style="background:#f0fdf4;border:1.5px solid #86efac;padding:10px;border-radius:10px;text-align:center;">
@@ -935,14 +958,14 @@
     }
 
     function buildClosingText() {
-      const cash = issues.filter(i => i.mode === 'Cash').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
-      const upi = issues.filter(i => i.mode === 'UPI').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
-      const credit = issues.filter(i => i.mode === 'Credit').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
-      const ws = issues.filter(i => i.mode === 'Internal/Workshop').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const cash = todayIssues().filter(i => i.mode === 'Cash').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const upi = todayIssues().filter(i => i.mode === 'UPI').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const credit = todayIssues().filter(i => i.mode === 'Credit').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
+      const ws = todayIssues().filter(i => i.mode === 'Internal/Workshop').reduce((s, i) => s + Number(i.amtMrp || 0), 0);
       const reCnt = stock.filter(x => balQty(x) <= 2).length;
       return [
         `Date: ${new Date().toLocaleDateString('en-IN')}`,
-        `Total Issues: ${issues.length}`,
+        `Total Issues (Today): ${todayIssues().length}`,
         `Cash: ₹${cash.toFixed(2)} | UPI: ₹${upi.toFixed(2)}`,
         `Credit: ₹${credit.toFixed(2)} | Workshop: ₹${ws.toFixed(2)}`,
         `Low / 0-Stock Reorder SKUs: ${reCnt}`
@@ -1241,6 +1264,7 @@
       const savedTab = localStorage.getItem('chd_active_tab_v1');
       if (savedTab && savedTab !== 'stock') switchTab(savedTab);
       syncChdRequestStatuses();
+      autoSyncPending();
     } catch (err) {
       console.error(err);
     }
