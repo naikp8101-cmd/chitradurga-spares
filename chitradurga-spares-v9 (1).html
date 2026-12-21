@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Chitradurga Spares App v9</title>
+<style>
+  :root {
+    --primary: #0f766e;
+    --primary-dark: #115e59;
+    --blue: #2563eb;
+    --red: #dc2626;
+    --amber: #d97706;
+    --green: #16a34a;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: 84px;
+  }
+  header {
+    background: linear-gradient(135deg, #0f766e, #134e4a);
+    color: #fff;
+    padding: 14px 16px;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+  }
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+  header p { margin: 2px 0 0; font-size: 12px; opacity: 0.9; }
+  .btn {
+    border: none;
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-light { background: #fff; color: var(--primary-dark); }
+  .btn-primary { background: var(--blue); color: #fff; width: 100%; }
+  .btn-green { background: var(--green); color: #fff; width: 100%; }
+  .btn-red { background: var(--red); color: #fff; }
+  .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+  .container { padding: 12px; max-width: 720px; margin: 0 auto; }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .kpi {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+  }
+  .kpi .label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .kpi .val { font-size: 24px; font-weight: 800; margin-top: 4px; }
+  .c-green { color: var(--green); }
+  .c-red { color: var(--red); }
+  .c-blue { color: var(--blue); }
+
+  .card {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+  .card h3 { margin: 0 0 10px; font-size: 15px; }
+  .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  input, select, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    background: #fff;
+    color: var(--text);
+  }
+  .part-card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-left: 5px solid var(--green);
+    margin-bottom: 10px;
+  }
+  .part-card.low { border-left-color: var(--amber); background: #fffbeb; }
+  .part-card.zero { border-left-color: var(--red); background: #fef2f2; }
+  .part-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+  }
+  .b-ok { background: #dcfce7; color: #166534; }
+  .b-low { background: #fef3c7; color: #92400e; }
+  .b-zero { background: #fee2e2; color: #991b1b; }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    text-align: center;
+    background: #f8fafc;
+    border-radius: 10px;
+    padding: 8px;
+    margin: 10px 0;
+  }
+  .metrics small { display: block; font-size: 10px; color: var(--muted); font-weight: 700; }
+  .metrics strong { font-size: 16px; }
+  .prices { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .jc-box {
+    background: #f0fdf4;
+    border: 1px solid #86efac;
+    border-radius: 12px;
+    padding: 12px;
+    margin-top: 8px;
+  }
+  .issue-item {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    background: #fff;
+  }
+  .status-msg { font-size: 12px; margin-top: 8px; font-weight: 600; }
+
+  nav.bottom-nav {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: #fff;
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    z-index: 30;
+  }
+  nav.bottom-nav button {
+    background: none;
+    border: none;
+    padding: 10px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  nav.bottom-nav button.active {
+    color: var(--primary-dark);
+    background: #f0fdfa;
+    border-top: 3px solid var(--primary);
+  }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: #fff; border-radius: 16px; padding: 16px; width: 100%; max-width: 440px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-row">
+    <div>
+      <h1>Chitradurga Spares App v9</h1>
+      <p id="roleSubtitle">Staff Mode · Live Sheet + JC Lookup</p>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-light btn-sm" id="adminBtn" onclick="toggleAdmin()">🔒 Admin</button>
+      <button class="btn btn-light btn-sm" onclick="exportBackup()">Backup</button>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="kpis">
+    <div class="kpi"><div class="label">Total SKUs</div><div class="val" id="kpiSkus">0</div></div>
+    <div class="kpi"><div class="label">Total Balance Qty</div><div class="val c-green" id="kpiQty">0</div></div>
+    <div class="kpi"><div class="label">Low / 0-Stock Reorder</div><div class="val c-red" id="kpiLow">0</div></div>
+    <div class="kpi"><div class="label">Today Issue (MRP ₹)</div><div class="val c-blue" id="kpiToday">₹0</div></div>
+  </div>
+
+  <!-- STOCK TAB -->
+  <section id="tab-stock" class="tab active">
+    <div class="search-row">
+      <input id="stockSearch" placeholder="Search Part No / Name / Bin..." oninput="renderStock()" />
+      <select id="stockFilter" style="max-width:140px;" onchange="renderStock()">
+        <option value="all">All Stock</option>
+        <option value="zero">0 Stock</option>
+        <option value="low">Low Stock</option>
+        <option value="ok">In Stock</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" style="margin-bottom:12px;" onclick="openAddPartModal()">+ Add New Stock Part (Admin)</button>
+    <div id="stockList"></div>
+  </section>
+
+  <!-- ISSUE & BILL TAB -->
+  <section id="tab-issue" class="tab">
+    <div class="card">
+      <h3>Quick Part Issue (Auto-Fill)</h3>
+      <div class="grid-2">
+        <input id="issuePart" placeholder="PART NO (E.G. 16510M68K20)" oninput="onIssuePartInput()" />
+        <input id="issueQty" type="number" min="1" value="1" />
+      </div>
+      <div id="issuePreview" style="font-size:12px;color:var(--muted);margin-bottom:8px;">Enter part number to preview stock & MRP.</div>
+      <div class="grid-2">
+        <input id="issueJc" placeholder="JC / Bill No (e.g. JC101)" oninput="renderJcBill()" />
+        <select id="issueMode">
+          <option value="Cash">Cash</option>
+          <option value="UPI">UPI</option>
+          <option value="Credit">Credit</option>
+          <option value="Workshop">Workshop</option>
+        </select>
+      </div>
+      <div class="grid-2">
+        <input id="issueStaff" placeholder="Staff Name" value="Praveen" />
+        <input id="issueRemark" placeholder="Remarks (Optional)" />
+      </div>
+      <button class="btn btn-green" onclick="issuePart()">✓ Issue Part & Update Stock</button>
+      <div id="issueStatus" class="status-msg"></div>
+    </div>
+
+    <div class="card">
+      <h3>Vehicle / JC Bill Total (Sheet + Local)</h3>
+      <div style="display:flex;gap:8px;">
+        <input id="jcLookupInput" placeholder="Enter JC / Bill No (e.g. JC101)" oninput="renderJcBill()" />
+        <button class="btn btn-outline btn-sm" onclick="pullLiveData(true)">Sync Sheet</button>
+      </div>
+      <div id="jcBillBox" class="jc-box">Enter a JC number to view issued parts.</div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 style="margin:0;">Recent Issued Parts</h3>
+        <button class="btn btn-red btn-sm" onclick="clearLocalIssues()">Clear Local View</button>
+      </div>
+      <div id="issuesList"></div>
+    </div>
+  </section>
+
+  <!-- REORDER TAB -->
+  <section id="tab-reorder" class="tab">
+    <div class="card">
+      <h3>Request Part from DDLB702</h3>
+      <div class="grid-2">
+        <input id="reqPart" placeholder="Part Number" />
+        <input id="reqQty" type="number" min="1" value="1" />
+      </div>
+      <input id="reqNote" placeholder="Vehicle / Note" style="margin-bottom:8px;" />
+      <button class="btn btn-primary" onclick="sendPartRequest()">Send Request to Sheet</button>
+    </div>
+    <div id="reorderList"></div>
+  </section>
+
+  <!-- CLOSING TAB -->
+  <section id="tab-closing" class="tab">
+    <div class="card">
+      <h3>Evening Closing Summary</h3>
+      <div id="closingSummary" style="font-size:14px;line-height:1.6;"></div>
+    </div>
+    <div class="card">
+      <h3>Google Sheet Auto-Sync Settings (Admin Only)</h3>
+      <input id="syncUrlInput" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:8px;" />
+      <div class="grid-2">
+        <button class="btn btn-primary" onclick="saveSyncUrl()">Save Sync URL</button>
+        <button class="btn btn-outline" onclick="flushPendingQueue()">Sync Pending</button>
+      </div>
+      <button class="btn btn-outline" style="width:100%;margin-top:8px;" onclick="pullLiveData(true)">↓ Pull Live Stock & Issues from Sheet</button>
+      <button class="btn btn-red" style="width:100%;margin-top:8px;" onclick="resetCacheAndSync()">♻ Reset Local Cache & Sync Sheet</button>
+      <div id="syncStatus" class="status-msg" style="color:var(--primary-dark);">Ready</div>
+    </div>
+  </section>
+</div>
+
+<nav class="bottom-nav">
+  <button class="active" data-tab="stock" onclick="switchTab('stock')">Stock</button>
+  <button data-tab="issue" onclick="switchTab('issue')">Issue & Bill</button>
+  <button data-tab="reorder" onclick="switchTab('reorder')">Reorder</button>
+  <button data-tab="closing" onclick="switchTab('closing')">Closing</button>
+</nav>
+
+<div class="modal-backdrop" id="partModal">
+  <div class="modal">
+    <h3 id="modalTitle" style="margin:0 0 10px;">Add / Edit Stock Part</h3>
+    <input id="mPart" placeholder="Part Number" style="margin-bottom:8px;" />
+    <input id="mDesc" placeholder="Description" style="margin-bottom:8px;" />
+    <div class="grid-2">
+      <input id="mSent" type="number" placeholder="Sent / Opening Qty" />
+      <input id="mBin" placeholder="Bin (e.g. CH01A01)" value="CH01A01" />
+    </div>
+    <div class="grid-2">
+      <input id="mDdl" type="number" step="0.01" placeholder="DDL Cost" />
+      <input id="mMrp" type="number" step="0.01" placeholder="MRP" />
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px;">
+      <button class="btn btn-green" style="flex:1;" onclick="savePartModal()">Save</button>
+      <button class="btn btn-outline" onclick="closePartModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEYS = {
+  stock: 'chd_app_stock_v9',
+  issues: 'chd_app_issues_v9',
+  queue: 'chd_app_queue_v9',
+  url: 'chd_app_sync_url_v9'
+};
+const ADMIN_PIN = '7020';
+let isAdmin = false;
+let editingPartIndex = -1;
+
+let stock = JSON.parse(localStorage.getItem(STORAGE_KEYS.stock) || '[]');
+let issues = JSON.parse(localStorage.getItem(STORAGE_KEYS.issues) || '[]');
+let queue = JSON.parse(localStorage.getItem(STORAGE_KEYS.queue) || '[]');
+const DEFAULT_SYNC_URL = 'https://script.google.com/macros/s/AKfycbxI3KJB4yTPZDuIphPCBoTKAkMl3gIOkWgUJOoiJ-rZ6Ptogo-oSZrG60PA4pfL1IhA/exec';
+let syncUrl = localStorage.getItem(STORAGE_KEYS.url) || DEFAULT_SYNC_URL;
+
+document.getElementById('syncUrlInput').value = syncUrl;
+
+function saveAll() {
+  localStorage.setItem(STORAGE_KEYS.stock, JSON.stringify(stock));
+  localStorage.setItem(STORAGE_KEYS.issues, JSON.stringify(issues));
+  localStorage.setItem(STORAGE_KEYS.queue, JSON.stringify(queue));
+}
+
+function toggleAdmin() {
+  if (isAdmin) {
+    isAdmin = false;
+    updateAdminUI();
+    return;
+  }
+  const pin = prompt('Enter Admin PIN:');
+  if (pin === ADMIN_PIN) {
+    isAdmin = true;
+    updateAdminUI();
+  } else if (pin !== null) {
+    alert('Wrong PIN');
+  }
+}
+
+function updateAdminUI() {
+  document.getElementById('adminBtn').textContent = isAdmin ? '🔓 Admin' : '🔒 Admin';
+  document.getElementById('roleSubtitle').textContent = isAdmin
+    ? 'Admin Mode · Full Edit & Delete Access'
+    : 'Staff Mode · Live Sheet + JC Lookup';
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('nav.bottom-nav button').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.querySelector(`nav.bottom-nav button[data-tab="${name}"]`).classList.add('active');
+  if (name === 'closing') renderClosing();
+  if (name === 'reorder') renderReorder();
+  if (name === 'issue') { renderIssues(); renderJcBill(); }
+}
+
+function calcBalance(item) {
+  return Math.max(0, Number(item.sent || 0) - Number(item.issued || 0));
+}
+
+function renderKPIs() {
+  const totalSkus = stock.length;
+  const totalQty = stock.reduce((s, x) => s + calcBalance(x), 0);
+  const lowCount = stock.filter(x => calcBalance(x) <= 2).length;
+  const todayStr = new Date().toLocaleDateString('en-IN');
+  const todayMrp = issues
+    .filter(x => !x.date || x.date === todayStr || x.date.startsWith(new Date().toISOString().slice(0,10)))
+    .reduce((s, x) => s + Number(x.amtMrp || (x.qty * x.mrp) || 0), 0);
+
+  document.getElementById('kpiSkus').textContent = totalSkus;
+  document.getElementById('kpiQty').textContent = totalQty;
+  document.getElementById('kpiLow').textContent = lowCount;
+  document.getElementById('kpiToday').textContent = '₹' + Math.round(todayMrp).toLocaleString('en-IN');
+}
+
+function renderStock() {
+  const q = (document.getElementById('stockSearch').value || '').trim().toUpperCase();
+  const filter = document.getElementById('stockFilter').value;
+  const list = document.getElementById('stockList');
+
+  const filtered = stock.filter(item => {
+    const bal = calcBalance(item);
+    const matchesQ = !q || item.part.includes(q) || (item.desc || '').toUpperCase().includes(q) || (item.bin || '').toUpperCase().includes(q);
+    if (!matchesQ) return false;
+    if (filter === 'zero') return bal === 0;
+    if (filter === 'low') return bal > 0 && bal <= 2;
+    if (filter === 'ok') return bal > 2;
+    return true;
+  });
+
+  list.innerHTML = filtered.map((item) => {
+    const idx = stock.indexOf(item);
+    const bal = calcBalance(item);
+    const cls = bal === 0 ? 'zero' : (bal <= 2 ? 'low' : '');
+    const badge = bal === 0
+      ? '<span class="badge b-zero">REORDER NOW (0 STK)</span>'
+      : (bal <= 2 ? '<span class="badge b-low">LOW STOCK</span>' : '<span class="badge b-ok">IN STOCK</span>');
+    return `
+      <div class="part-card ${cls}">
+        <div class="part-top">
+          <strong>${item.part}</strong>
+          ${badge}
+        </div>
+        <div style="font-size:13px;color:var(--muted);margin-top:2px;">${item.desc || 'Part'} · Bin: ${item.bin || 'CH01A01'}</div>
+        <div class="metrics">
+          <div><small>OPENING / SENT</small><strong>${item.sent || 0}</strong></div>
+          <div><small>ISSUED</small><strong>${item.issued || 0}</strong></div>
+          <div><small>BALANCE STOCK</small><strong class="${bal===0?'c-red':'c-green'}">${bal}</strong></div>
+        </div>
+        <div class="prices">
+          <span>DDL Cost: ₹${Number(item.ddl || 0).toFixed(2)}</span>
+          <span>MRP: ₹${Number(item.mrp || 0).toFixed(2)}</span>
+        </div>
+        <button class="btn btn-outline btn-sm" style="width:100%;" onclick="openEditPartModal(${idx})">✏️ Edit Stock</button>
+      </div>
+    `;
+  }).join('') || '<div class="card">No matching parts. Pull live stock from Sheet.</div>';
+  renderKPIs();
+}
+
+function onIssuePartInput() {
+  const part = (document.getElementById('issuePart').value || '').trim().toUpperCase();
+  const qty = Number(document.getElementById('issueQty').value || 1);
+  const item = stock.find(x => x.part === part);
+  const prev = document.getElementById('issuePreview');
+  if (!item) {
+    prev.textContent = 'Part not found in loaded stock.';
+    return;
+  }
+  const bal = calcBalance(item);
+  prev.innerHTML = `<strong>${item.desc}</strong> · Balance: <strong style="color:${bal===0?'#dc2626':'#16a34a'}">${bal}</strong> · MRP: ₹${Number(item.mrp||0).toFixed(2)} · Est: ₹${(qty*(item.mrp||0)).toFixed(2)}`;
+}
+
+async function issuePart() {
+  const part = (document.getElementById('issuePart').value || '').trim().toUpperCase();
+  const qty = Math.max(1, Number(document.getElementById('issueQty').value || 1));
+  const jc = (document.getElementById('issueJc').value || '-').trim().toUpperCase();
+  const mode = document.getElementById('issueMode').value;
+  const staff = document.getElementById('issueStaff').value.trim();
+  const remark = document.getElementById('issueRemark').value.trim();
+  const statusEl = document.getElementById('issueStatus');
+
+  const item = stock.find(x => x.part === part);
+  if (!item) {
+    statusEl.style.color = 'var(--red)';
+    statusEl.textContent = 'Part not found in stock.';
+    return;
+  }
+  const bal = calcBalance(item);
+  if (bal <= 0 || qty > bal) {
+    statusEl.style.color = 'var(--red)';
+    statusEl.textContent = `Insufficient stock (Balance: ${bal}). Zero-stock issue blocked.`;
+    return;
+  }
+
+  item.issued = Number(item.issued || 0) + qty;
+  const rec = {
+    id: 'LOC_' + Date.now(),
+    date: new Date().toISOString().slice(0,10),
+    part,
+    qty,
+    desc: item.desc || '',
+    ddl: Number(item.ddl || 0),
+    mrp: Number(item.mrp || 0),
+    amtDdl: qty * Number(item.ddl || 0),
+    amtMrp: qty * Number(item.mrp || 0),
+    remBal: calcBalance(item),
+    bin: item.bin || 'CH01A01',
+    jc,
+    mode,
+    staff,
+    remark,
+    synced: false
+  };
+  issues.unshift(rec);
+  saveAll();
+  renderStock();
+  renderIssues();
+  if (jc && jc !== '-') document.getElementById('jcLookupInput').value = jc;
+  renderJcBill();
+
+  const payload = { action: 'add_issue', date: rec.date, part, qty, jc, mode, staff, remark };
+  const sent = await postToSheet(payload);
+  rec.synced = sent;
+  if (!sent) queue.push(payload);
+  saveAll();
+
+  statusEl.style.color = 'var(--green)';
+  statusEl.textContent = sent ? 'Saved! Stock balance updated & synced.' : 'Saved locally (queued for sync).';
+}
+
+function renderJcBill() {
+  const jc = (document.getElementById('jcLookupInput').value || '').trim().toUpperCase();
+  const box = document.getElementById('jcBillBox');
+  if (!jc) {
+    box.textContent = 'Enter a JC number to view issued parts.';
+    return;
+  }
+  const matched = issues.filter(x => String(x.jc || '').toUpperCase() === jc);
+  if (!matched.length) {
+    box.textContent = `No issues found for ${jc} (try Sync Sheet if issued on another device).`;
+    return;
+  }
+  const totalMrp = matched.reduce((s, x) => s + Number(x.amtMrp || (x.qty * x.mrp) || 0), 0);
+  const totalDdl = matched.reduce((s, x) => s + Number(x.amtDdl || (x.qty * x.ddl) || 0), 0);
+  const rows = matched.map((x, i) => `${i+1}. ${x.part} × ${x.qty} = ₹${Number(x.amtMrp || x.qty*x.mrp || 0).toFixed(2)}`).join('<br>');
+  box.innerHTML = `<strong>Vehicle / JC: ${jc} (${matched.length} parts)</strong><br>${rows}<br><br><strong>Total Bill (MRP): ₹${totalMrp.toFixed(2)}</strong> · DDL Ref: ₹${totalDdl.toFixed(2)}`;
+}
+
+function renderIssues() {
+  const el = document.getElementById('issuesList');
+  el.innerHTML = issues.slice(0, 30).map((x, idx) => `
+    <div class="issue-item">
+      <div style="display:flex;justify-content:space-between;">
+        <strong>${x.part} × ${x.qty}</strong>
+        <strong>₹${Number(x.amtMrp || x.qty*x.mrp || 0).toFixed(0)}</strong>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">${x.desc || ''} · JC: ${x.jc || '-'} · ${x.mode || 'Cash'} · Bal Left: ${x.remBal ?? ''}</div>
+      ${isAdmin ? `<button class="btn btn-red btn-sm" style="margin-top:6px;" onclick="deleteIssue(${idx})">Delete</button>` : ''}
+    </div>
+  `).join('') || '<div style="color:var(--muted);font-size:13px;">No issues in local view.</div>';
+}
+
+async function deleteIssue(idx) {
+  const item = issues[idx];
+  if (!item) return;
+  issues.splice(idx, 1);
+  saveAll();
+  renderIssues();
+  renderJcBill();
+  await postToSheet({ action: 'delete_issue', part: item.part, jc: item.jc, qty: item.qty });
+}
+
+function clearLocalIssues() {
+  if (!confirm('Clear local issue view? Sheet data remains safe.')) return;
+  issues = [];
+  saveAll();
+  renderIssues();
+  renderJcBill();
+}
+
+function renderReorder() {
+  const low = stock.filter(x => calcBalance(x) <= 2);
+  document.getElementById('reorderList').innerHTML = low.map(x => `
+    <div class="part-card ${calcBalance(x)===0?'zero':'low'}">
+      <strong>${x.part}</strong> — ${x.desc || ''}<br>
+      <small>Bin: ${x.bin || 'CH01A01'} · Balance: ${calcBalance(x)}</small>
+    </div>
+  `).join('') || '<div class="card">No low or zero stock parts.</div>';
+}
+
+async function sendPartRequest() {
+  const part = (document.getElementById('reqPart').value || '').trim().toUpperCase();
+  const qty = Number(document.getElementById('reqQty').value || 1);
+  const note = document.getElementById('reqNote').value.trim();
+  if (!part) return;
+  const hit = stock.find(x => x.part === part);
+  const payload = { action: 'request_part', branch: 'Chitradurga', part, desc: hit ? hit.desc : '', qty, note };
+  const ok = await postToSheet(payload);
+  if (!ok) queue.push(payload);
+  saveAll();
+  alert(ok ? 'Request sent to Sheet!' : 'Queued for sync.');
+}
+
+function renderClosing() {
+  const todayStr = new Date().toLocaleDateString('en-IN');
+  const todayIssues = issues.filter(x => !x.date || x.date === todayStr || x.date.startsWith(new Date().toISOString().slice(0,10)));
+  const cash = todayIssues.filter(x => x.mode === 'Cash').reduce((s, x) => s + Number(x.amtMrp || x.qty*x.mrp || 0), 0);
+  const upi = todayIssues.filter(x => x.mode === 'UPI').reduce((s, x) => s + Number(x.amtMrp || x.qty*x.mrp || 0), 0);
+  const credit = todayIssues.filter(x => x.mode === 'Credit').reduce((s, x) => s + Number(x.amtMrp || x.qty*x.mrp || 0), 0);
+  const ws = todayIssues.filter(x => x.mode === 'Workshop').reduce((s, x) => s + Number(x.amtMrp || x.qty*x.mrp || 0), 0);
+  const low = stock.filter(x => calcBalance(x) <= 2).length;
+  document.getElementById('closingSummary').innerHTML = `
+    Date: ${todayStr}<br>
+    Total Issues: ${todayIssues.length}<br>
+    Cash: ₹${cash.toFixed(2)} | UPI: ₹${upi.toFixed(2)}<br>
+    Credit: ₹${credit.toFixed(2)} | Workshop: ₹${ws.toFixed(2)}<br>
+    Low / 0-Stock Reorder SKUs: ${low}
+  `;
+}
+
+function saveSyncUrl() {
+  if (!isAdmin) return alert('Unlock Admin first.');
+  syncUrl = document.getElementById('syncUrlInput').value.trim();
+  localStorage.setItem(STORAGE_KEYS.url, syncUrl);
+  document.getElementById('syncStatus').textContent = 'Sync URL saved.';
+}
+
+async function postToSheet(payload) {
+  if (!syncUrl) return false;
+  try {
+    await fetch(syncUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function flushPendingQueue() {
+  if (!syncUrl || !queue.length) {
+    document.getElementById('syncStatus').textContent = 'No pending queue.';
+    return;
+  }
+  const remaining = [];
+  for (const p of queue) {
+    const ok = await postToSheet(p);
+    if (!ok) remaining.push(p);
+  }
+  queue = remaining;
+  saveAll();
+  document.getElementById('syncStatus').textContent = `Queue flushed. Remaining: ${queue.length}`;
+}
+
+async function pullLiveData(showAlert = false) {
+  const statusEl = document.getElementById('syncStatus');
+  if (!syncUrl) {
+    statusEl.textContent = 'Save Sync URL first.';
+    return;
+  }
+  try {
+    statusEl.textContent = 'Pulling stock & issues from Sheet...';
+    const res = await fetch(syncUrl + '?action=get_stock');
+    const data = await res.json();
+    if (data && data.ok && Array.isArray(data.stock)) {
+      stock = data.stock;
+    }
+
+    const issRes = await fetch(syncUrl + '?action=get_issues');
+    const issData = await issRes.json();
+    if (issData && issData.ok && Array.isArray(issData.issues)) {
+      issues = issData.issues;
+    }
+
+    saveAll();
+    renderStock();
+    renderIssues();
+    renderJcBill();
+    renderClosing();
+    statusEl.textContent = `Connected · Stock: ${stock.length}, Issues: ${issues.length}`;
+    if (showAlert) alert('Synced live Stock & Issues from Google Sheet!');
+  } catch (e) {
+    statusEl.textContent = 'Sync failed: ' + e.message;
+  }
+}
+
+async function resetCacheAndSync() {
+  if (!confirm('Reset local cache and pull fresh Stock + Issues from Sheet?')) return;
+  localStorage.removeItem(STORAGE_KEYS.stock);
+  localStorage.removeItem(STORAGE_KEYS.issues);
+  stock = [];
+  issues = [];
+  await pullLiveData(true);
+}
+
+function openAddPartModal() {
+  if (!isAdmin) return alert('Unlock Admin first.');
+  editingPartIndex = -1;
+  document.getElementById('modalTitle').textContent = 'Add New Stock Part';
+  document.getElementById('mPart').value = '';
+  document.getElementById('mDesc').value = '';
+  document.getElementById('mSent').value = '1';
+  document.getElementById('mBin').value = 'CH01A01';
+  document.getElementById('mDdl').value = '0';
+  document.getElementById('mMrp').value = '0';
+  document.getElementById('partModal').classList.add('open');
+}
+
+function openEditPartModal(idx) {
+  if (!isAdmin) return alert('Unlock Admin first.');
+  editingPartIndex = idx;
+  const item = stock[idx];
+  document.getElementById('modalTitle').textContent = 'Edit Stock Part';
+  document.getElementById('mPart').value = item.part;
+  document.getElementById('mDesc').value = item.desc || '';
+  document.getElementById('mSent').value = item.sent || 0;
+  document.getElementById('mBin').value = item.bin || 'CH01A01';
+  document.getElementById('mDdl').value = item.ddl || 0;
+  document.getElementById('mMrp').value = item.mrp || 0;
+  document.getElementById('partModal').classList.add('open');
+}
+
+function closePartModal() {
+  document.getElementById('partModal').classList.remove('open');
+}
+
+function savePartModal() {
+  const part = (document.getElementById('mPart').value || '').trim().toUpperCase();
+  if (!part) return;
+  const obj = {
+    part,
+    desc: document.getElementById('mDesc').value.trim(),
+    sent: Number(document.getElementById('mSent').value || 0),
+    issued: editingPartIndex >= 0 ? Number(stock[editingPartIndex].issued || 0) : 0,
+    bin: (document.getElementById('mBin').value || 'CH01A01').trim().toUpperCase(),
+    ddl: Number(document.getElementById('mDdl').value || 0),
+    mrp: Number(document.getElementById('mMrp').value || 0)
+  };
+  if (editingPartIndex >= 0) stock[editingPartIndex] = obj;
+  else stock.push(obj);
+  saveAll();
+  renderStock();
+  closePartModal();
+}
+
+function exportBackup() {
+  const blob = new Blob([JSON.stringify({ stock, issues }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'chitradurga-spares-backup.json';
+  a.click();
+}
+
+renderStock();
+renderIssues();
+renderJcBill();
+renderClosing();
+if (syncUrl) pullLiveData(false);
+</script>
+</body>
+</html>
