@@ -1180,10 +1180,15 @@
       document.body.appendChild(script);
     }
 
+    function isReqApproved(r) {
+      return /approv|ready for receive/i.test(String((r && r.status) || ''));
+    }
+
     function markChdRequestReceived(reqId) {
       const hist = JSON.parse(localStorage.getItem('chd_sent_requests_v1') || '[]');
       const hit = hist.find(x => x.id === reqId);
       if (!hit || hit.received) return;
+      if (!isReqApproved(hit)) { toast('DDLB702 has not approved this request yet. Tap Sync Status.'); return; }
 
       const qty = Number(hit.qty || 1);
       const part = String(hit.part || '').trim().toUpperCase();
@@ -1242,7 +1247,9 @@
           </div>
           <div class="meta">${r.desc || 'Requested Part'} · <b>${r.status || 'Pending'}</b> · ${r.date || ''}</div>
           <div style="display:flex;gap:6px;margin-top:7px;">
-            ${!r.received ? `<button class="btn btn-sm btn-green" style="flex:1;" onclick="markChdRequestReceived('${r.id}')">📥 Received (Add to Stock &amp; Sheet)</button>` : ''}
+            ${!r.received ? (isReqApproved(r)
+              ? `<button class="btn btn-sm btn-green" style="flex:1;" onclick="markChdRequestReceived('${r.id}')">📥 Received (Add to Stock &amp; Sheet)</button>`
+              : `<button class="btn btn-sm" style="flex:1;opacity:.55;cursor:not-allowed;" disabled>⏳ Waiting for DDLB702 to pick &amp; approve</button>`) : ''}
             <button class="btn btn-sm btn-red admin-only" onclick="deleteSingleRequest('${r.id}')">🗑️</button>
           </div>
         </div>
