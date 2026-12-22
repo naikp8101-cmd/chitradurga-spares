@@ -586,6 +586,7 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'delete_issue',
+            id: hitIssue.id,
             date: hitIssue.date,
             part: hitIssue.part,
             qty: hitIssue.qty,
@@ -688,6 +689,7 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'add_issue',
+            id: rec.id,
             date: rec.date,
             part: rec.part,
             qty: rec.qty,
