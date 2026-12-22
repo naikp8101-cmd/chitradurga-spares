@@ -957,13 +957,31 @@
     }
 
     function renderReorder() {
-      const list = stock.filter(x => balQty(x) <= 2);
+      const list = stock.filter(x => balQty(x) <= 2).sort((a, b) => balQty(a) - balQty(b) || String(a.part).localeCompare(String(b.part)));
       const box = document.getElementById('reorderList');
       if (!list.length) { box.innerHTML = '<div class="card">No low-stock items!</div>'; return; }
-      box.innerHTML = list.map(x => {
+      const zero = list.filter(x => balQty(x) <= 0).length;
+      const row = x => {
         const b = balQty(x);
-        return `<div class="part-card ${b <= 0 ? 'zero' : 'low'}"><b>${x.part}</b> — Balance: <b>${b}</b> (Bin: ${x.bin})<div class="meta">${x.desc}</div></div>`;
-      }).join('');
+        return `<div class="part-card ${b <= 0 ? 'zero' : 'low'}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div><b>${x.part}</b> — Balance: <b>${b}</b> (Bin: ${x.bin})<div class="meta">${x.desc}</div></div>
+            <button class="btn btn-sm" style="flex:none;" onclick="prefillRequest('${x.part}')">🚚 Request</button>
+          </div></div>`;
+      };
+      let html = `<div class="meta" style="margin:4px 2px 8px;"><b>${zero}</b> zero-stock · <b>${list.length - zero}</b> low-stock</div>`;
+      if (zero) html += `<div class="meta" style="margin:6px 2px;color:var(--red);"><b>0 STOCK (${zero})</b></div>` + list.filter(x => balQty(x) <= 0).map(row).join('');
+      if (list.length - zero) html += `<div class="meta" style="margin:10px 2px 6px;"><b>LOW STOCK (${list.length - zero})</b></div>` + list.filter(x => balQty(x) > 0).map(row).join('');
+      box.innerHTML = html;
+    }
+
+    function prefillRequest(part) {
+      const el = document.getElementById('reqPart');
+      if (!el) return;
+      el.value = part;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      toast('Part filled. Set Qty and tap Send to DDLB702 Sheet');
     }
 
     function shareReorderWA() {
