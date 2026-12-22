@@ -289,7 +289,8 @@
     const LS_ISSUES = 'chd_app_issues_v1';
     const LS_ADMIN = 'chd_app_admin_v1';
     const LS_API_URL = 'chd_sheet_api_url_v1';
-    const ADMIN_PIN = '7020';
+    const LS_ADMIN_PIN = 'chd_admin_pin_v1';
+    function adminPin() { try { return localStorage.getItem(LS_ADMIN_PIN) || ''; } catch (e) { return ''; } }
     const DEFAULT_SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbxI3KJB4yTPZDuIphPCBoTKAkMl3gIOkWgUJOoiJ-rZ6Ptogo-oSZrG60PA4pfL1IhA/exec';
 
     let isAdmin = localStorage.getItem(LS_ADMIN) === '1';
@@ -320,22 +321,34 @@
       renderIssues();
     }
 
-    function toggleAdminMode() {
+    async function toggleAdminMode() {
       if (isAdmin) {
         isAdmin = false;
         localStorage.setItem(LS_ADMIN, '0');
+        localStorage.removeItem(LS_ADMIN_PIN);
         applyRoleUI();
         toast('Switched to Staff Mode');
         return;
       }
       const pin = prompt('Enter Admin PIN to unlock Edit & Delete controls:');
-      if (pin === ADMIN_PIN) {
-        isAdmin = true;
-        localStorage.setItem(LS_ADMIN, '1');
-        applyRoleUI();
-        toast('Admin Mode unlocked');
-      } else if (pin !== null) {
-        toast('Incorrect Admin PIN');
+      if (pin === null) return;
+      const url = getSheetApiUrl();
+      if (!url) { toast('Sync URL missing'); return; }
+      try {
+        toast('Checking PIN...');
+        const res = await fetch(url + '?action=verify_pin&pin=' + encodeURIComponent(pin.trim()));
+        const data = await res.json();
+        if (data && data.verified === true) {
+          isAdmin = true;
+          localStorage.setItem(LS_ADMIN, '1');
+          localStorage.setItem(LS_ADMIN_PIN, pin.trim());
+          applyRoleUI();
+          toast('Admin Mode unlocked');
+        } else {
+          toast('Incorrect Admin PIN');
+        }
+      } catch (e) {
+        toast('Internet needed to unlock Admin Mode');
       }
     }
 
@@ -587,6 +600,7 @@
           body: JSON.stringify({
             action: 'delete_issue',
             id: hitIssue.id,
+            pin: adminPin(),
             date: hitIssue.date,
             part: hitIssue.part,
             qty: hitIssue.qty,
@@ -614,7 +628,7 @@
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'clear_issues' })
+          body: JSON.stringify({ action: 'clear_issues', pin: adminPin() })
         }).catch(() => {});
       }
       toast('All trial issues cleared & synced to Sheet');
