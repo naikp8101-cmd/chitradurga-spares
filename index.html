@@ -474,6 +474,78 @@
       });
     }
 
+    // Search Master_Ref by part number / description (for parts NOT in the Chitradurga stock list)
+    const _masterSearchCache = new Map();
+    function masterSearch(q) {
+      const k = String(q || '').toUpperCase().replace(/[^A-Z0-9 \-\/.]/g, '').trim();
+      if (k.length < 3) return Promise.resolve(null);
+      if (_masterSearchCache.has(k)) return _masterSearchCache.get(k);
+      const pr = new Promise(resolve => {
+        const cb = '__mss' + Date.now() + Math.floor(Math.random() * 1e6);
+        const sc = document.createElement('script');
+        let done = false;
+        const fin = v => {
+          if (done) return; done = true; clearTimeout(t);
+          try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+          sc.remove();
+          if (v === null) _masterSearchCache.delete(k);
+          resolve(v);
+        };
+        const t = setTimeout(() => fin(null), 10000);
+        window[cb] = res => {
+          try {
+            const cols = (res && res.table && res.table.cols) || [];
+            if (!cols.length || !/PART_NUM/i.test(String(cols[0].label || ''))) return fin([]);
+            const seen = new Set(), out = [];
+            (res.table.rows || []).forEach(r => {
+              const c = (r.c || []).map(x => x ? x.v : null);
+              const part = String(c[0] || '').toUpperCase();
+              if (!part || seen.has(part)) return;
+              seen.add(part);
+              out.push({ part, desc: c[1] || '', purchase: Number(c[3]) || 0, landed: Number(c[4]) || 0, mrp: Number(c[5]) || 0 });
+            });
+            fin(out);
+          } catch (e) { fin(null); }
+        };
+        sc.onerror = () => fin(null);
+        const tq = `select B,D,F,G,H,I,J where B contains '${k}' or D contains '${k}' limit 30`;
+        sc.src = `https://docs.google.com/spreadsheets/d/${MASTER_SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${cb}&sheet=Master_Ref&tq=${encodeURIComponent(tq)}`;
+        document.body.appendChild(sc);
+      });
+      _masterSearchCache.set(k, pr);
+      return pr;
+    }
+    let _masterSearchTimer = null;
+    function scheduleMasterSearch(q, localParts) {
+      clearTimeout(_masterSearchTimer);
+      const box = document.getElementById('masterSearchBox');
+      if (!box) return;
+      if (!q || q.length < 3) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="meta" style="padding:8px 2px;color:#0369a1;">📘 Searching Master_Ref…</div>';
+      _masterSearchTimer = setTimeout(async () => {
+        const res = await masterSearch(q);
+        const cur = (document.getElementById('stockSearch').value || '').trim().toUpperCase();
+        if (cur !== q) return; // user kept typing
+        const b2 = document.getElementById('masterSearchBox');
+        if (!b2) return;
+        if (res === null) { b2.innerHTML = '<div class="meta" style="padding:8px 2px;">📘 Master_Ref unavailable (check internet)</div>'; return; }
+        const items = res.filter(m => !localParts.has(m.part));
+        if (!items.length) { b2.innerHTML = localParts.size ? '' : '<div class="meta" style="padding:8px 2px;">📘 Not found in Master_Ref either.</div>'; return; }
+        b2.innerHTML = `<div class="meta" style="padding:6px 2px;font-weight:800;color:#0369a1;">📘 Master_Ref (not in Chitradurga stock) · ${items.length}${items.length >= 30 ? '+' : ''}</div>` + items.map(m => `
+          <div class="part-card" style="border-left:4px solid #0284c7;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <b style="font-size:14.5px;">${esc(m.part)}</b>
+              <span class="badge" style="background:#e0f2fe;color:#0369a1;">NOT IN STOCK LIST</span>
+            </div>
+            <div class="meta">${esc(m.desc)}</div>
+            <div class="price-row">
+              <span>MRP: <b>₹${m.mrp.toFixed(2)}</b></span>
+              <span>${m.landed > 0 ? 'Landed: <b>₹' + m.landed.toFixed(2) + '</b>' : (m.purchase > 0 ? 'Purchase: <b>₹' + m.purchase.toFixed(2) + '</b>' : '')}</span>
+            </div>
+          </div>`).join('');
+      }, 450);
+    }
+
     function renderStock() {
       const q = (document.getElementById('stockSearch').value || '').trim().toUpperCase();
       const mode = document.getElementById('stockFilter').value;
@@ -486,7 +558,11 @@
         return x.part.includes(q) || String(x.desc || '').toUpperCase().includes(q) || String(x.bin || '').includes(q);
       });
       const box = document.getElementById('stockList');
-      if (!list.length) { box.innerHTML = '<div class="card">No matching parts found.</div>'; return; }
+      if (!list.length) {
+        box.innerHTML = '<div class="card">No matching parts found in Chitradurga stock.</div><div id="masterSearchBox"></div>';
+        scheduleMasterSearch(q, new Set());
+        return;
+      }
       box.innerHTML = list.map(x => {
         const b = balQty(x);
         const cls = b <= 0 ? 'zero' : (b <= LOW_STOCK_LIMIT ? 'low' : '');
@@ -515,6 +591,8 @@
           </div>
         `;
       }).join('');
+      box.insertAdjacentHTML('beforeend', '<div id="masterSearchBox"></div>');
+      scheduleMasterSearch(q, new Set(list.map(x => String(x.part).toUpperCase())));
       if (q && list.length <= 8) fillMasterRows();
     }
 
