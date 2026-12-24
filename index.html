@@ -519,8 +519,29 @@
       renderStock();
     }
 
+    // Maruti labels carry a 2D code like "13933M86J01 1 AB 2402M399000126939BFE8"
+    // (part no + qty + batch ...). Keep only the part number.
+    function extractPartNumber(raw) {
+      const text = String(raw || '').toUpperCase().trim();
+      if (!text) return '';
+      const tokens = text.split(/[\s,;|\x1c-\x1f]+/).filter(Boolean);
+      // 1) a token that is exactly a part in stock
+      for (const t of tokens) {
+        const hit = stock.find(x => x.part === t);
+        if (hit) return hit.part;
+      }
+      // 2) a token shaped like a Maruti part number: 12345M67890, 990J0M67LS0-010, 17521-72RB0
+      const shape = /^(?:[A-Z0-9]{5}M[A-Z0-9]{3,5}(?:-[A-Z0-9]{1,4})?|[0-9]{5}-[A-Z0-9]{5})$/;
+      for (const t of tokens) if (shape.test(t)) return t;
+      // 3) otherwise the first token (a plain typed/printed part number stays unchanged)
+      return tokens[0] || text;
+    }
+
     function previewPartInfo() {
-      const p = (document.getElementById('issPart').value || '').trim().toUpperCase();
+      const rawEl = document.getElementById('issPart');
+      // pasted / keyboard-scanner input with extra data: keep only the part number
+      if (/\s/.test((rawEl.value || '').trim())) rawEl.value = extractPartNumber(rawEl.value);
+      const p = (rawEl.value || '').trim().toUpperCase();
       const hit = stock.find(x => x.part === p);
       const prev = document.getElementById('issPreview');
       if (!hit) {
@@ -1107,7 +1128,7 @@
         { facingMode: 'environment' },
         { fps: 10, qrbox: { width: 250, height: 150 } },
         (decodedText) => {
-          const clean = String(decodedText || '').trim().toUpperCase();
+          const clean = extractPartNumber(decodedText);
           document.getElementById('issPart').value = clean;
           previewPartInfo();
           closeScanner();
