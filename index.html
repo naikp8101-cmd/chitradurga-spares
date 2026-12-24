@@ -417,6 +417,63 @@
       if (name === 'closing') { renderClosing(); updateSyncStatusUI(); }
     }
 
+    // ---- Master_Ref tab lookup (MRP / purchase / landed cost of ANY Maruti part) ----
+    const MASTER_SHEET_ID = '1TA4M1lIdYMIszomOP0A4xyJtilbvQPxOW8tEHk-F93g';
+    const _masterCache = new Map();
+    const esc = x => String(x == null ? '' : x).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    function masterLookup(part) {
+      const p = String(part || '').trim().toUpperCase();
+      if (!/^[A-Z0-9-]{6,20}$/.test(p)) return Promise.resolve(null);
+      if (_masterCache.has(p)) return _masterCache.get(p);
+      const pr = new Promise(resolve => {
+        const cb = '__mst' + Date.now() + Math.floor(Math.random() * 1e6);
+        const sc = document.createElement('script');
+        let done = false;
+        const fin = v => {
+          if (done) return; done = true; clearTimeout(t);
+          try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+          sc.remove();
+          if (v === null) _masterCache.delete(p); // retry next time
+          resolve(v);
+        };
+        const t = setTimeout(() => fin(null), 9000);
+        window[cb] = res => {
+          try {
+            const cols = (res && res.table && res.table.cols) || [];
+            // safety: a missing tab silently returns the first sheet, so verify the header
+            if (!cols.length || !/PART_NUM/i.test(String(cols[0].label || ''))) return fin({ found: false, noTab: true });
+            const rows = (res.table.rows || []).map(r => (r.c || []).map(c => c ? c.v : null));
+            if (!rows.length) return fin({ found: false });
+            const hit = rows.find(r => String(r[0] || '').toUpperCase() === p) || rows[0];
+            fin({ found: true, part: hit[0], desc: hit[1] || '', bin: hit[2] || '', purchase: Number(hit[3]) || 0, landed: Number(hit[4]) || 0, mrp: Number(hit[5]) || 0, stock: hit[6] });
+          } catch (e) { fin(null); }
+        };
+        sc.onerror = () => fin(null);
+        const tq = `select B,D,F,G,H,I,J where B='${p}' or C='${p}' limit 5`;
+        sc.src = `https://docs.google.com/spreadsheets/d/${MASTER_SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${cb}&sheet=Master_Ref&tq=${encodeURIComponent(tq)}`;
+        document.body.appendChild(sc);
+      });
+      _masterCache.set(p, pr);
+      return pr;
+    }
+    function masterHtml(m, withDesc) {
+      if (m === null) return '';
+      if (!m.found) return m.noTab ? '' : '📘 Master: not found';
+      const bits = [];
+      if (withDesc && m.desc) bits.push(esc(m.desc));
+      bits.push('MRP <b>₹' + m.mrp.toFixed(2) + '</b>');
+      if (m.landed > 0) bits.push('Landed <b>₹' + m.landed.toFixed(2) + '</b>');
+      else if (m.purchase > 0) bits.push('Purchase <b>₹' + m.purchase.toFixed(2) + '</b>');
+      return '📘 Master: ' + bits.join(' · ');
+    }
+    function fillMasterRows() {
+      document.querySelectorAll('[data-master-part]').forEach(el => {
+        if (el.dataset.done) return;
+        el.dataset.done = '1';
+        masterLookup(el.dataset.masterPart).then(m => { el.innerHTML = masterHtml(m, false); });
+      });
+    }
+
     function renderStock() {
       const q = (document.getElementById('stockSearch').value || '').trim().toUpperCase();
       const mode = document.getElementById('stockFilter').value;
@@ -451,12 +508,14 @@
               <span>DDL Cost: <b>₹${Number(x.ddl || 0).toFixed(2)}</b></span>
               <span>MRP: <b>₹${Number(x.mrp || 0).toFixed(2)}</b></span>
             </div>
+            ${(q && list.length <= 8) ? `<div class="meta" style="margin-top:4px;color:#0369a1;" data-master-part="${x.part}">📘 Master: checking…</div>` : ''}
             ${isAdmin ? `<div style="margin-top:8px;">
               <button class="btn btn-sm btn-outline" style="width:100%;" onclick="openStockModal('${x.part}')">✏️ Edit Stock</button>
             </div>` : ''}
           </div>
         `;
       }).join('');
+      if (q && list.length <= 8) fillMasterRows();
     }
 
     function openStockModal(partCode) {
@@ -546,9 +605,18 @@
       const prev = document.getElementById('issPreview');
       if (!hit) {
         prev.textContent = p ? 'Part not found in stock list (you can still record a manual issue).' : 'Enter Part Number to auto-load description, DDL cost, MRP, and available balance.';
+        if (p) masterLookup(p).then(m => {
+          if (((document.getElementById('issPart').value || '').trim().toUpperCase()) !== p) return;
+          const h = masterHtml(m, true);
+          if (h) prev.innerHTML = 'Part not in Chitradurga stock list (you can still record a manual issue).<br>' + h;
+        });
         return;
       }
-      prev.innerHTML = `${hit.desc} · DDL: <b>₹${hit.ddl}</b> · MRP: <b>₹${hit.mrp}</b> · Balance: <b>${balQty(hit)}</b> · Bin: <b>${hit.bin}</b>`;
+      prev.innerHTML = `${hit.desc} · DDL: <b>₹${hit.ddl}</b> · MRP: <b>₹${hit.mrp}</b> · Balance: <b>${balQty(hit)}</b> · Bin: <b>${hit.bin}</b><br><span data-mst></span>`;
+      masterLookup(p).then(m => {
+        if (((document.getElementById('issPart').value || '').trim().toUpperCase()) !== p) return;
+        const el = prev.querySelector('[data-mst]'); if (el) el.innerHTML = masterHtml(m, false);
+      });
     }
 
     function saveIssue() {
@@ -1157,7 +1225,11 @@
       const hit = stock.find(x => x.part === p);
       const el = document.getElementById('reqPreview');
       if (!el) return;
-      el.textContent = hit ? `${hit.desc} · Current Bal: ${balQty(hit)} · MRP: ₹${hit.mrp}` : (p ? 'New / unlisted part request' : '');
+      el.innerHTML = hit ? `${esc(hit.desc)} · Current Bal: ${balQty(hit)} · MRP: ₹${hit.mrp}<br><span data-mst></span>` : (p ? 'New / unlisted part request<br><span data-mst></span>' : '');
+      if (p) masterLookup(p).then(m => {
+        if (((document.getElementById('reqPart').value || '').trim().toUpperCase()) !== p) return;
+        const e2 = el.querySelector('[data-mst]'); if (e2) e2.innerHTML = masterHtml(m, !hit);
+      });
     }
 
     function sendPartRequestToSheet() {
