@@ -118,6 +118,14 @@
       <div id="stockList"></div>
     </div>
 
+    <div id="tab-ddlb" class="tab" style="display:none;">
+      <div class="search-row">
+        <input type="text" id="ddlbSearch" placeholder="DDLB702 stock: Part No / Name..." style="text-transform:uppercase;" oninput="searchDdlbStock()" />
+      </div>
+      <div class="meta" style="margin:0 2px 8px;">🏢 Main branch (DDLB702) live stock · type 3+ characters</div>
+      <div id="ddlbList"></div>
+    </div>
+
     <div id="tab-issue" class="tab" style="display:none;">
       <div class="card">
         <div class="card-title">🧾 Quick Part Issue (Auto-Fill)</div>
@@ -277,6 +285,7 @@
   <div class="nav">
     <button class="nav-btn active" id="n-stock" onclick="switchTab('stock')">📦<span>Stock</span></button>
     <button class="nav-btn" id="n-issue" onclick="switchTab('issue')">🧾<span>Issue &amp; Bill</span></button>
+    <button class="nav-btn" id="n-ddlb" onclick="switchTab('ddlb')">🏢<span>DDLB702</span></button>
     <button class="nav-btn" id="n-reorder" onclick="switchTab('reorder')">⚠️<span>Reorder</span></button>
     <button class="nav-btn" id="n-closing" onclick="switchTab('closing')">📊<span>Closing</span></button>
   </div>
@@ -412,9 +421,84 @@
       if (tabEl) tabEl.style.display = 'block';
       if (btnEl) btnEl.classList.add('active');
       if (name === 'stock') renderStock();
+      if (name === 'ddlb') searchDdlbStock();
       if (name === 'issue') { renderIssues(); renderJcBill(); }
       if (name === 'reorder') { renderReorder(); syncChdRequestStatuses(); }
       if (name === 'closing') { renderClosing(); updateSyncStatusUI(); }
+    }
+
+    // ---- DDLB702 (main branch) live stock search ----
+    const DDLB_SHEET_ID = '19bELBOFlKfhfmEiwcuOOGaceplB90oULBD0eT8-vBbg';
+    const _ddlbCache = new Map();
+    function ddlbStockQuery(q) {
+      const k = String(q || '').toUpperCase().replace(/[^A-Z0-9 \-\/.]/g, '').trim();
+      if (k.length < 3) return Promise.resolve(null);
+      if (_ddlbCache.has(k)) return _ddlbCache.get(k);
+      const pr = new Promise(resolve => {
+        const cb = '__dds' + Date.now() + Math.floor(Math.random() * 1e6);
+        const sc = document.createElement('script');
+        let done = false;
+        const fin = v => {
+          if (done) return; done = true; clearTimeout(t);
+          try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+          sc.remove();
+          if (v === null) _ddlbCache.delete(k);
+          resolve(v);
+        };
+        const t = setTimeout(() => fin(null), 10000);
+        window[cb] = res => {
+          try {
+            const cols = (res && res.table && res.table.cols) || [];
+            if (!cols.length || !/PART/i.test(String(cols[0].label || ''))) return fin([]);
+            const num = v => Number(String(v == null ? '' : v).replace(/[^0-9.-]/g, '')) || 0;
+            fin((res.table.rows || []).map(r => {
+              const c = (r.c || []).map(x => x ? x.v : null);
+              return { part: String(c[0] || '').trim().toUpperCase(), desc: String(c[1] || '').trim(), mrp: num(c[2]), stock: num(c[3]), bin: String(c[4] || '').trim(), bo: num(c[6]), allo: num(c[7]), up: num(c[8]), inv: num(c[9]) };
+            }).filter(m => m.part));
+          } catch (e) { fin(null); }
+        };
+        sc.onerror = () => fin(null);
+        const tq = `select A,C,E,F,G,H,I,J,K,L where A contains '${k}' or C contains '${k}' limit 40`;
+        sc.src = `https://docs.google.com/spreadsheets/d/${DDLB_SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${cb}&sheet=STOCK&tq=${encodeURIComponent(tq)}`;
+        document.body.appendChild(sc);
+      });
+      _ddlbCache.set(k, pr);
+      return pr;
+    }
+    let _ddlbTimer = null;
+    function searchDdlbStock() {
+      const inp = document.getElementById('ddlbSearch');
+      const box = document.getElementById('ddlbList');
+      if (!inp || !box) return;
+      const q = (inp.value || '').trim().toUpperCase();
+      clearTimeout(_ddlbTimer);
+      if (q.length < 3) { box.innerHTML = '<div class="card">Type at least 3 characters of Part No / Name to search DDLB702 stock.</div>'; return; }
+      box.innerHTML = '<div class="card">🏢 Searching DDLB702 stock… ⏳</div>';
+      _ddlbTimer = setTimeout(async () => {
+        const res = await ddlbStockQuery(q);
+        if (((document.getElementById('ddlbSearch').value || '').trim().toUpperCase()) !== q) return;
+        if (res === null) { box.innerHTML = '<div class="card">DDLB702 stock unavailable. Check internet and try again.</div>'; return; }
+        if (!res.length) { box.innerHTML = '<div class="card">No matching parts found in DDLB702 stock.</div>'; return; }
+        box.innerHTML = res.map(m => {
+          const cls = m.stock <= 0 ? 'zero' : (m.stock <= 2 ? 'low' : '');
+          const bCls = m.stock <= 0 ? 'b-zero' : (m.stock <= 2 ? 'b-low' : 'b-ok');
+          const bTxt = m.stock <= 0 ? 'NO STOCK' : (m.stock <= 2 ? 'LOW (' + m.stock + ')' : 'AVAILABLE');
+          const pipe = [m.bo ? '🔴 B/O ' + m.bo : '', m.allo ? '🔵 ALLO ' + m.allo : '', m.up ? '🟠 U/P ' + m.up : '', m.inv ? '✅ INV ' + m.inv : ''].filter(Boolean).join(' · ');
+          return `
+            <div class="part-card ${cls}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <b style="font-size:14.5px;">${esc(m.part)}</b>
+                <span class="badge ${bCls}">${bTxt}</span>
+              </div>
+              <div class="meta">${esc(m.desc)}${m.bin ? ' · Bin: <b>' + esc(m.bin) + '</b>' : ''}</div>
+              <div class="price-row">
+                <span>DDLB702 Stock: <b style="color:${m.stock <= 0 ? 'var(--red)' : 'var(--green)'};">${m.stock}</b></span>
+                <span>MRP: <b>₹${m.mrp.toFixed(2)}</b></span>
+              </div>
+              ${pipe ? `<div class="meta" style="margin-top:4px;">${pipe}</div>` : ''}
+            </div>`;
+        }).join('');
+      }, 450);
     }
 
     // ---- Master_Ref tab lookup (MRP / purchase / landed cost of ANY Maruti part) ----
