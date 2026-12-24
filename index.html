@@ -453,12 +453,12 @@
             const num = v => Number(String(v == null ? '' : v).replace(/[^0-9.-]/g, '')) || 0;
             fin((res.table.rows || []).map(r => {
               const c = (r.c || []).map(x => x ? x.v : null);
-              return { part: String(c[0] || '').trim().toUpperCase(), desc: String(c[1] || '').trim(), mrp: num(c[2]), stock: num(c[3]), bin: String(c[4] || '').trim(), bo: num(c[6]), allo: num(c[7]), up: num(c[8]), inv: num(c[9]) };
+              return { part: String(c[0] || '').trim().toUpperCase(), desc: String(c[1] || '').trim(), mrp: num(c[2]), stock: num(c[3]), bin: String(c[4] || '').trim() };
             }).filter(m => m.part));
           } catch (e) { fin(null); }
         };
         sc.onerror = () => fin(null);
-        const tq = `select A,C,E,F,G,H,I,J,K,L where A contains '${k}' or C contains '${k}' limit 40`;
+        const tq = `select A,C,E,F,G where A contains '${k}' or C contains '${k}' limit 40`;
         sc.src = `https://docs.google.com/spreadsheets/d/${DDLB_SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${cb}&sheet=STOCK&tq=${encodeURIComponent(tq)}`;
         document.body.appendChild(sc);
       });
@@ -483,7 +483,6 @@
           const cls = m.stock <= 0 ? 'zero' : (m.stock <= 2 ? 'low' : '');
           const bCls = m.stock <= 0 ? 'b-zero' : (m.stock <= 2 ? 'b-low' : 'b-ok');
           const bTxt = m.stock <= 0 ? 'NO STOCK' : (m.stock <= 2 ? 'LOW (' + m.stock + ')' : 'AVAILABLE');
-          const pipe = [m.bo ? '🔴 B/O ' + m.bo : '', m.allo ? '🔵 ALLO ' + m.allo : '', m.up ? '🟠 U/P ' + m.up : '', m.inv ? '✅ INV ' + m.inv : ''].filter(Boolean).join(' · ');
           return `
             <div class="part-card ${cls}">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
@@ -495,7 +494,6 @@
                 <span>DDLB702 Stock: <b style="color:${m.stock <= 0 ? 'var(--red)' : 'var(--green)'};">${m.stock}</b></span>
                 <span>MRP: <b>₹${m.mrp.toFixed(2)}</b></span>
               </div>
-              ${pipe ? `<div class="meta" style="margin-top:4px;">${pipe}</div>` : ''}
             </div>`;
         }).join('');
       }, 450);
