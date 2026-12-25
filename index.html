@@ -779,15 +779,32 @@
       });
     }
 
-    function saveIssue() {
+    async function saveIssue() {
       const part = (document.getElementById('issPart').value || '').trim().toUpperCase();
       const qty = Number(document.getElementById('issQty').value || 0);
       if (!part || qty <= 0) { toast('Enter valid Part Number and Quantity'); return; }
       const hit = stock.find(x => x.part === part);
-      const ddl = hit ? hit.ddl : 0;
-      const mrp = hit ? hit.mrp : 0;
-      const desc = hit ? hit.desc : 'Manual Part';
+      let ddl = hit ? hit.ddl : 0;
+      let mrp = hit ? hit.mrp : 0;
+      let desc = hit ? hit.desc : 'Manual Part';
       const bin = hit ? hit.bin : '-';
+      let autoRemark = '';
+      if (!hit) {
+        // Part is not in Chitradurga stock list: take MRP / cost / description from Master_Ref
+        const btn = document.querySelector('button[onclick="saveIssue()"]');
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Fetching Master price…'; }
+        let m = null;
+        try { m = await masterLookup(part); } catch (e) { m = null; }
+        if (btn) { btn.disabled = false; btn.innerHTML = '✅ Issue Part &amp; Update Stock'; }
+        if (m && m.found && m.mrp > 0) {
+          mrp = m.mrp;
+          ddl = m.landed > 0 ? m.landed : (m.purchase || 0);
+          if (m.desc) desc = m.desc;
+          autoRemark = 'NOT IN STOCK LIST · Master MRP ₹' + m.mrp.toFixed(2);
+        } else {
+          autoRemark = 'NOT IN STOCK LIST · price not found in Master_Ref (amount 0)';
+        }
+      }
 
       if (hit) {
         const curBal = balQty(hit);
@@ -808,7 +825,7 @@
         jc: (document.getElementById('issJc').value || '').trim().toUpperCase() || '-',
         mode: document.getElementById('issMode').value,
         staff: (document.getElementById('issStaff').value || '').trim() || 'Staff',
-        remark: (document.getElementById('issRemark').value || '').trim(),
+        remark: [autoRemark, (document.getElementById('issRemark').value || '').trim()].filter(Boolean).join(' · '),
         synced: false
       };
       issues.unshift(rec);
@@ -953,7 +970,7 @@
               ${isAdmin ? `<button class="btn btn-sm btn-red" style="padding:3px 7px;font-size:10.5px;" onclick="deleteIssueAdmin('${i.id}')">🗑️ Delete</button>` : ''}
             </div>
           </div>
-          <div class="meta">${i.desc} · JC: <b>${i.jc}</b> · ${i.mode} · Balance Left: <b>${i.remBal}</b>${isRet && i.remark ? ' · ' + i.remark : ''}</div>
+          <div class="meta">${i.desc} · JC: <b>${i.jc}</b> · ${i.mode} · Balance Left: <b>${i.remBal}</b>${i.remark ? ' · ' + i.remark : ''}</div>
         </div>`;
       }).join('');
     }
