@@ -800,9 +800,9 @@
           mrp = m.mrp;
           ddl = m.landed > 0 ? m.landed : (m.purchase || 0);
           if (m.desc) desc = m.desc;
-          autoRemark = 'NOT IN STOCK LIST · Master MRP ₹' + m.mrp.toFixed(2);
+          autoRemark = 'Part not found in stock list (you can still record a manual issue) · Master MRP ₹' + m.mrp.toFixed(2);
         } else {
-          autoRemark = 'NOT IN STOCK LIST · price not found in Master_Ref (amount 0)';
+          autoRemark = 'Part not found in stock list (you can still record a manual issue) · price not found in Master_Ref';
         }
       }
 
@@ -826,6 +826,7 @@
         mode: document.getElementById('issMode').value,
         staff: (document.getElementById('issStaff').value || '').trim() || 'Staff',
         remark: [autoRemark, (document.getElementById('issRemark').value || '').trim()].filter(Boolean).join(' · '),
+        manual: !hit,
         synced: false
       };
       issues.unshift(rec);
@@ -882,6 +883,7 @@
         mode: orig.mode,
         staff: ((staffEl && staffEl.value) || '').trim() || 'Staff',
         remark: 'RETURN of ' + orig.id + (reason ? ' · ' + reason : ''),
+        manual: !!orig.manual,
         synced: false
       };
       issues.unshift(rec);
@@ -1034,7 +1036,11 @@
             jc: rec.jc,
             mode: rec.mode,
             staff: rec.staff,
-            remark: rec.remark
+            remark: rec.remark,
+            manual: !!rec.manual,
+            desc: rec.manual ? rec.desc : undefined,
+            ddl: rec.manual ? rec.ddl : undefined,
+            mrp: rec.manual ? rec.mrp : undefined
           })
         });
         rec.synced = true;
