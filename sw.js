@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cta-spares-v3';
+const CACHE_NAME = 'cta-spares-v4';
 const SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
@@ -21,6 +21,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // Never cache live Google Sheet / Apps Script data
+  if (url.hostname.endsWith('jsdelivr.net') || url.hostname.endsWith('projectnaptha.com')) return; // OCR library & language data
   if (url.hostname.endsWith('google.com') || url.hostname.endsWith('googleusercontent.com')) return;
   e.respondWith(
     fetch(req)

@@ -172,6 +172,21 @@
     </div>
 
     <div id="tab-reorder" class="tab" style="display:none;">
+      <div class="card" style="border-left:4px solid #7c3aed;margin-bottom:10px;">
+        <div class="card-title">📷 Upload List Image (Part + Qty) → DDLB702</div>
+        <div class="meta" style="margin-bottom:8px;">Photo / screenshot of a list (Part Number &amp; Qty). App reads it, you can <b>check &amp; change Qty</b>, then send all to DDLB702.</div>
+        <input type="file" id="listImgFile" accept="image/*" style="display:none;" onchange="importListFromImage(this)" />
+        <div class="row-grid" style="margin-bottom:6px;">
+          <button class="btn btn-blue" onclick="document.getElementById('listImgFile').click()">📷 Choose Image</button>
+          <button class="btn btn-outline" onclick="toggleListPaste()">📋 Paste Text</button>
+        </div>
+        <div id="listPasteBox" style="display:none;margin-bottom:6px;">
+          <textarea id="listPasteText" rows="5" placeholder="16510M65L10 50&#10;16510M68K20 48" style="width:100%;text-transform:uppercase;"></textarea>
+          <button class="btn btn-green" style="width:100%;margin-top:6px;" onclick="importListFromText()">Read List</button>
+        </div>
+        <div id="listImgStatus" class="meta" style="font-weight:700;color:#6d28d9;"></div>
+        <div id="listImportBox"></div>
+      </div>
       <div class="card" style="border-left:4px solid var(--accent);margin-bottom:10px;">
         <div class="card-title">🚚 Request Part from DDLB702 (Main Branch)</div>
         <div class="meta" style="margin-bottom:8px;">Need a part that is Low/0-Stock or not available in Chitradurga? Send a direct request to <b>DDLB702</b>.</div>
@@ -1413,6 +1428,152 @@
         if (((document.getElementById('reqPart').value || '').trim().toUpperCase()) !== p) return;
         const e2 = el.querySelector('[data-mst]'); if (e2) e2.innerHTML = masterHtml(m, !hit);
       });
+    }
+
+    // ---- Upload a list image (Part No + Qty) and send all lines to DDLB702 ----
+    let importRows = [];
+    function toggleListPaste() {
+      const b = document.getElementById('listPasteBox');
+      b.style.display = b.style.display === 'none' ? 'block' : 'none';
+    }
+    function parseListText(text) {
+      const partRe = /[0-9A-Z]{5}M[0-9A-Z]{3,5}(?:-[0-9A-Z]{1,4})?|\d{5}-[0-9A-Z]{5}/;
+      const map = new Map();
+      String(text || '').toUpperCase().split(/\r?\n/).forEach(line => {
+        const clean = line.replace(/[|]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!clean) return;
+        const m = clean.match(new RegExp('(?:^|[^0-9A-Z-])(' + partRe.source + ')(?![0-9A-Z-])'));
+        if (!m) return;
+        const part = m[1];
+        const rest = clean.replace(part, ' ');
+        const nums = rest.match(/(?:^|\s)(\d{1,4})(?=\s|$)/g);
+        let qty = 1;
+        if (nums && nums.length) qty = Number(nums[nums.length - 1].trim()) || 1;
+        if (map.has(part)) map.get(part).qty += qty; else map.set(part, { part, qty });
+      });
+      return Array.from(map.values()).slice(0, 100);
+    }
+    async function loadTesseract() {
+      if (window.Tesseract) return window.Tesseract;
+      await new Promise((res, rej) => {
+        const sc = document.createElement('script');
+        sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+        sc.onload = res; sc.onerror = () => rej(new Error('Tesseract load failed'));
+        document.head.appendChild(sc);
+      });
+      return window.Tesseract;
+    }
+    async function prepListImage(file) {
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(3, Math.max(1, 1600 / bmp.width));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(bmp.width * scale); cv.height = Math.round(bmp.height * scale);
+      const cx = cv.getContext('2d');
+      cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+      cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+      const img = cx.getImageData(0, 0, cv.width, cv.height), d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const v = g > 165 ? 255 : (g < 110 ? 0 : g); // light contrast boost
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+      cx.putImageData(img, 0, 0);
+      return cv;
+    }
+    async function importListFromImage(inp) {
+      const file = inp.files && inp.files[0];
+      inp.value = '';
+      if (!file) return;
+      const st = document.getElementById('listImgStatus');
+      importRows = []; renderImportRows();
+      try {
+        st.textContent = '⏳ Loading reader (first time needs internet)…';
+        const T = await loadTesseract();
+        st.textContent = '⏳ Preparing image…';
+        const cv = await prepListImage(file);
+        const worker = await T.createWorker('eng', 1, {
+          logger: m => { if (m && m.status === 'recognizing text') st.textContent = '🔎 Reading… ' + Math.round((m.progress || 0) * 100) + '%'; }
+        });
+        await worker.setParameters({
+          tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789- ',
+          tessedit_pageseg_mode: '6',
+          preserve_interword_spaces: '1'
+        });
+        const { data } = await worker.recognize(cv);
+        await worker.terminate();
+        importRows = parseListText(data && data.text);
+        st.textContent = importRows.length
+          ? `✅ ${importRows.length} parts found. Check Part No & Qty below (OCR can misread O/0, I/1) and fix before sending.`
+          : '⚠️ No part numbers found. Try a clearer / zoomed image, or use "Paste Text".';
+      } catch (e) {
+        st.textContent = '❌ Could not read image (' + (e && e.message ? e.message : 'error') + '). Check internet or use "Paste Text".';
+      }
+      renderImportRows();
+    }
+    function importListFromText() {
+      importRows = parseListText(document.getElementById('listPasteText').value);
+      document.getElementById('listImgStatus').textContent = importRows.length ? `✅ ${importRows.length} parts found. Check & change Qty below.` : '⚠️ No part numbers found in text.';
+      renderImportRows();
+    }
+    function renderImportRows() {
+      const box = document.getElementById('listImportBox');
+      if (!box) return;
+      if (!importRows.length) { box.innerHTML = ''; return; }
+      const totalQty = importRows.reduce((a, r) => a + (Number(r.qty) || 0), 0);
+      box.innerHTML = importRows.map((r, i) => {
+        const hit = stock.find(x => x.part === r.part);
+        return `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
+          <input type="text" value="${esc(r.part)}" style="flex:1;min-width:0;text-transform:uppercase;font-weight:700;" onchange="importRows[${i}].part=this.value.trim().toUpperCase();renderImportRows();" />
+          <input type="number" min="1" value="${esc(r.qty)}" style="width:72px;" oninput="importRows[${i}].qty=Number(this.value)||0;updateImportTotal();" />
+          <button class="btn btn-sm btn-red" style="padding:6px 9px;" onclick="importRows.splice(${i},1);renderImportRows();">✕</button>
+        </div>${hit ? '' : ''}`;
+      }).join('') + `
+        <div class="row-grid" style="margin:6px 0;">
+          <input type="text" id="listNote" placeholder="Note (optional)" />
+          <select id="listPriority"><option value="Normal">Normal</option><option value="Urgent">Urgent (VOR)</option></select>
+        </div>
+        <div id="listImportTotal" class="meta" style="font-weight:700;margin-bottom:6px;">${importRows.length} parts · total qty ${totalQty}</div>
+        <button class="btn btn-blue" style="width:100%;" id="btnSendList" onclick="sendImportedList()">📨 Send All to DDLB702 Sheet</button>`;
+    }
+    function updateImportTotal() {
+      const el = document.getElementById('listImportTotal');
+      if (el) el.textContent = `${importRows.length} parts · total qty ${importRows.reduce((a, r) => a + (Number(r.qty) || 0), 0)}`;
+    }
+    async function sendImportedList() {
+      const rows = importRows.filter(r => r.part && Number(r.qty) > 0);
+      if (!rows.length) { toast('No valid rows'); return; }
+      const url = getSheetApiUrl();
+      if (!url) { toast('Sync URL not set'); return; }
+      if (!confirm(`Send ${rows.length} part requests to DDLB702?`)) return;
+      const btn = document.getElementById('btnSendList');
+      const note = (document.getElementById('listNote').value || '').trim();
+      const priority = document.getElementById('listPriority').value;
+      const hist = JSON.parse(localStorage.getItem('chd_sent_requests_v1') || '[]');
+      const today = new Date().toLocaleDateString('en-IN');
+      let ok = 0;
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (btn) { btn.disabled = true; btn.textContent = `⏳ Sending ${i + 1}/${rows.length}…`; }
+        const hit = stock.find(x => x.part === r.part);
+        let desc = hit ? hit.desc : '';
+        if (!desc) { try { const m = await masterLookup(r.part); if (m && m.found && m.desc) desc = m.desc; } catch (e) { } }
+        desc = desc || 'Requested Part';
+        try {
+          await fetch(url, {
+            method: 'POST', mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'request_part', date: today, branch: 'Chitradurga', part: r.part, desc, qty: Number(r.qty), priority, note })
+          });
+          hist.unshift({ id: 'REQ_' + Date.now() + '_' + i, part: r.part, desc, qty: Number(r.qty), priority, note, date: today, status: 'Sent to DDLB702 (Pending Pick)', received: false });
+          ok++;
+        } catch (e) { /* continue with the rest */ }
+        await new Promise(res => setTimeout(res, 350));
+      }
+      localStorage.setItem('chd_sent_requests_v1', JSON.stringify(hist.slice(0, 200)));
+      renderChdSentRequests();
+      toast(`Sent ${ok} of ${rows.length} requests to DDLB702`);
+      document.getElementById('listImgStatus').textContent = `✅ ${ok} of ${rows.length} requests sent to DDLB702.`;
+      importRows = []; renderImportRows();
     }
 
     function sendPartRequestToSheet() {
