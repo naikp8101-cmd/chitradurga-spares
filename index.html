@@ -1432,26 +1432,37 @@
 
     // ---- Upload a list image (Part No + Qty) and send all lines to DDLB702 ----
     let importRows = [];
+    const PART_RE_SRC = '[0-9A-Z]{5}M[0-9A-Z]{3,5}(?:-[0-9A-Z]{1,4})?|\\d{5}-[0-9A-Z]{5}';
     function toggleListPaste() {
       const b = document.getElementById('listPasteBox');
       b.style.display = b.style.display === 'none' ? 'block' : 'none';
     }
+    // Maruti part numbers never use the letters O, I, Q -> OCR confusions fixed automatically
+    function fixOcrPart(t) { return String(t || '').toUpperCase().replace(/O/g, '0').replace(/Q/g, '0').replace(/I/g, '1'); }
+    function parseLine(line) {
+      const clean = fixOcrPart(String(line || '').replace(/[|]/g, ' ').replace(/\s+/g, ' ').trim());
+      if (!clean) return null;
+      const m = clean.match(new RegExp('(?:^|[^0-9A-Z-])(' + PART_RE_SRC + ')(?![0-9A-Z-])'));
+      let part = m ? m[1] : '';
+      let lenient = false;
+      if (!part) {
+        // lenient: a long code-like token (OCR damaged) -> keep it, flagged for checking
+        const t = clean.split(' ').find(x => /^[0-9A-Z-]{9,14}$/.test(x) && /\d/.test(x) && /[A-Z]/.test(x) && !/^(PART|NUMBER|QNTY|QTY)/.test(x));
+        if (!t) return null;
+        part = t; lenient = true;
+      }
+      const rest = clean.replace(part, ' ');
+      const nums = rest.match(/(?:^|\s)(\d{1,4})(?=\s|$)/g);
+      const qty = nums && nums.length ? (Number(nums[nums.length - 1].trim()) || null) : null;
+      return { part, qty, lenient };
+    }
     function parseListText(text) {
-      const partRe = /[0-9A-Z]{5}M[0-9A-Z]{3,5}(?:-[0-9A-Z]{1,4})?|\d{5}-[0-9A-Z]{5}/;
-      const map = new Map();
-      String(text || '').toUpperCase().split(/\r?\n/).forEach(line => {
-        const clean = line.replace(/[|]/g, ' ').replace(/\s+/g, ' ').trim();
-        if (!clean) return;
-        const m = clean.match(new RegExp('(?:^|[^0-9A-Z-])(' + partRe.source + ')(?![0-9A-Z-])'));
-        if (!m) return;
-        const part = m[1];
-        const rest = clean.replace(part, ' ');
-        const nums = rest.match(/(?:^|\s)(\d{1,4})(?=\s|$)/g);
-        let qty = 1;
-        if (nums && nums.length) qty = Number(nums[nums.length - 1].trim()) || 1;
-        if (map.has(part)) map.get(part).qty += qty; else map.set(part, { part, qty });
+      const out = [];
+      String(text || '').split(/\r?\n/).forEach(line => {
+        const r = parseLine(line);
+        if (r) out.push({ part: r.part, qty: r.qty || 1, flag: r.lenient ? 'check' : '' });
       });
-      return Array.from(map.values()).slice(0, 100);
+      return out.slice(0, 150);
     }
     async function loadTesseract() {
       if (window.Tesseract) return window.Tesseract;
@@ -1465,7 +1476,7 @@
     }
     async function prepListImage(file) {
       const bmp = await createImageBitmap(file);
-      const scale = Math.min(3, Math.max(1, 1600 / bmp.width));
+      const scale = Math.min(4, Math.max(1, 1800 / bmp.width));
       const cv = document.createElement('canvas');
       cv.width = Math.round(bmp.width * scale); cv.height = Math.round(bmp.height * scale);
       const cx = cv.getContext('2d');
@@ -1474,11 +1485,55 @@
       const img = cx.getImageData(0, 0, cv.width, cv.height), d = img.data;
       for (let i = 0; i < d.length; i += 4) {
         const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-        const v = g > 165 ? 255 : (g < 110 ? 0 : g); // light contrast boost
+        const v = g > 170 ? 255 : (g < 120 ? 0 : g);
         d[i] = d[i + 1] = d[i + 2] = v;
       }
       cx.putImageData(img, 0, 0);
       return cv;
+    }
+    // cut a tall image into strips (at blank gaps between rows) so no line is dropped
+    function splitStrips(cv, target) {
+      const cx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      const data = cx.getImageData(0, 0, W, H).data;
+      const dark = new Array(H).fill(0);
+      for (let y = 0; y < H; y++) { let c = 0; for (let x = 0; x < W; x += 2) { if (data[(y * W + x) * 4] < 100) c++; } dark[y] = c; }
+      const cuts = [0];
+      let pos = 0;
+      while (H - pos > target * 1.25) {
+        let best = pos + target;
+        for (let off = 0; off < 260; off++) {
+          const y1 = pos + target + off, y2 = pos + target - off;
+          if (y1 < H - 2 && dark[y1] === 0 && dark[y1 + 1] === 0) { best = y1; break; }
+          if (y2 > pos + 100 && dark[y2] === 0 && dark[y2 + 1] === 0) { best = y2; break; }
+        }
+        cuts.push(best); pos = best;
+      }
+      cuts.push(H);
+      const strips = [];
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const h = cuts[i + 1] - cuts[i];
+        if (h < 10) continue;
+        const sc = document.createElement('canvas');
+        sc.width = W; sc.height = h + 30;
+        const c2 = sc.getContext('2d');
+        c2.fillStyle = '#fff'; c2.fillRect(0, 0, sc.width, sc.height);
+        c2.drawImage(cv, 0, cuts[i], W, h, 0, 15, W, h);
+        strips.push(sc);
+      }
+      return strips;
+    }
+    function ocrLines(data) {
+      let lines = data && data.lines;
+      if (!lines || !lines.length) {
+        lines = [];
+        ((data && data.blocks) || []).forEach(b => (b.paragraphs || []).forEach(p => (p.lines || []).forEach(l => lines.push(l))));
+      }
+      return lines.map(l => ({
+        text: String(l.text || '').trim(),
+        yc: (l.bbox.y0 + l.bbox.y1) / 2, h: Math.max(8, l.bbox.y1 - l.bbox.y0),
+        words: (l.words || []).map(w => ({ t: String(w.text || '').trim(), x1: w.bbox.x1 }))
+      })).filter(l => l.text);
     }
     async function importListFromImage(inp) {
       const file = inp.files && inp.files[0];
@@ -1491,28 +1546,134 @@
         const T = await loadTesseract();
         st.textContent = '⏳ Preparing image…';
         const cv = await prepListImage(file);
+        const strips = splitStrips(cv, 900);
+        let curStrip = 0;
         const worker = await T.createWorker('eng', 1, {
-          logger: m => { if (m && m.status === 'recognizing text') st.textContent = '🔎 Reading… ' + Math.round((m.progress || 0) * 100) + '%'; }
+          logger: m => { if (m && m.status === 'recognizing text') st.textContent = `🔎 Reading part ${curStrip + 1}/${strips.length}… ${Math.round((m.progress || 0) * 100)}%`; }
         });
-        await worker.setParameters({
-          tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789- ',
-          tessedit_pageseg_mode: '6',
-          preserve_interword_spaces: '1'
-        });
-        const { data } = await worker.recognize(cv);
+        const rows = [];
+        for (let si = 0; si < strips.length; si++) {
+          curStrip = si;
+          const sc = strips[si];
+          // pass A: part numbers (letters + digits)
+          await worker.setParameters({ tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789- ', tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+          const ra = await worker.recognize(sc);
+          const linesA = ocrLines(ra.data);
+          const stripRows = [];
+          let partX1 = 0;
+          linesA.forEach(l => {
+            const r = parseLine(l.text);
+            if (!r) return;
+            const pw = l.words.find(w => fixOcrPart(w.t).includes(r.part));
+            if (pw) partX1 = Math.max(partX1, pw.x1);
+            stripRows.push({ part: r.part, qtyA: r.qty, yc: l.yc, h: l.h, flag: r.lenient ? 'check' : '' });
+          });
+          // pass B: quantity column only, digits only (much more accurate than reading it with the text)
+          let linesB = [];
+          if (partX1 > 0 && partX1 < sc.width - 30) {
+            const cw = sc.width - partX1 - 2;
+            const qc = document.createElement('canvas');
+            qc.width = cw + 40; qc.height = sc.height;
+            const q2 = qc.getContext('2d');
+            q2.fillStyle = '#fff'; q2.fillRect(0, 0, qc.width, qc.height);
+            q2.drawImage(sc, partX1 + 2, 0, cw, sc.height, 20, 0, cw, sc.height);
+            await worker.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '6' });
+            const rb = await worker.recognize(qc);
+            linesB = ocrLines(rb.data);
+          }
+          stripRows.forEach(r => {
+            let best = null, bd = 1e9;
+            linesB.forEach(l => { const dd = Math.abs(l.yc - r.yc); if (dd < bd) { bd = dd; best = l; } });
+            let qtyB = null;
+            if (best && bd <= r.h * 0.8) { const dg = best.text.match(/\d+/g); if (dg) qtyB = Number(dg[dg.length - 1]) || null; }
+            let qty = qtyB || r.qtyA || 1;
+            let flag = r.flag;
+            if (qtyB && r.qtyA && qtyB !== r.qtyA) flag = flag || 'qty';
+            if (!qtyB && !r.qtyA) flag = flag || 'qty';
+            rows.push({ part: r.part, qty, qtyAlt: (qtyB && r.qtyA && qtyB !== r.qtyA) ? r.qtyA : null, flag });
+          });
+        }
         await worker.terminate();
-        importRows = parseListText(data && data.text);
-        st.textContent = importRows.length
-          ? `✅ ${importRows.length} parts found. Check Part No & Qty below (OCR can misread O/0, I/1) and fix before sending.`
-          : '⚠️ No part numbers found. Try a clearer / zoomed image, or use "Paste Text".';
+        importRows = rows.slice(0, 150);
+        st.textContent = importRows.length ? `✅ ${importRows.length} parts read. Checking with Master_Ref…` : '⚠️ No part numbers found. Try a clearer image, or use "Paste Text".';
+        renderImportRows();
+        if (importRows.length) await verifyImportRows();
+        if (importRows.length) {
+          const bad = importRows.filter(r => r.status !== 'ok' && r.status !== 'fixed').length;
+          const qf = importRows.filter(r => r.flag === 'qty').length;
+          st.innerHTML = `✅ ${importRows.length} parts read · <span style="color:#b45309;">⚠ ${bad} part not matched</span> · <span style="color:#b45309;">⚠ ${qf} qty to check</span>. Fix the orange ones, count vs your list, then send.`;
+        }
       } catch (e) {
         st.textContent = '❌ Could not read image (' + (e && e.message ? e.message : 'error') + '). Check internet or use "Paste Text".';
+        renderImportRows();
       }
-      renderImportRows();
     }
     function importListFromText() {
       importRows = parseListText(document.getElementById('listPasteText').value);
-      document.getElementById('listImgStatus').textContent = importRows.length ? `✅ ${importRows.length} parts found. Check & change Qty below.` : '⚠️ No part numbers found in text.';
+      document.getElementById('listImgStatus').textContent = importRows.length ? `✅ ${importRows.length} parts found. Checking with Master_Ref…` : '⚠️ No part numbers found in text.';
+      renderImportRows();
+      if (importRows.length) verifyImportRows().then(() => { document.getElementById('listImgStatus').textContent = `✅ ${importRows.length} parts. Check orange rows, change Qty if needed, then send.`; });
+    }
+    // generic gviz JSONP query on Master_Ref -> array of row arrays (null on failure)
+    function masterRows(tq) {
+      return new Promise(resolve => {
+        const cb = '__mrq' + Date.now() + Math.floor(Math.random() * 1e6);
+        const sc = document.createElement('script');
+        let done = false;
+        const fin = v => { if (done) return; done = true; clearTimeout(t); try { delete window[cb]; } catch (e) { window[cb] = undefined; } sc.remove(); resolve(v); };
+        const t = setTimeout(() => fin(null), 10000);
+        window[cb] = res => {
+          try {
+            const cols = (res && res.table && res.table.cols) || [];
+            if (!cols.length || !/PART_NUM/i.test(String(cols[0].label || ''))) return fin([]);
+            fin((res.table.rows || []).map(r => (r.c || []).map(c => c ? c.v : null)));
+          } catch (e) { fin(null); }
+        };
+        sc.onerror = () => fin(null);
+        sc.src = `https://docs.google.com/spreadsheets/d/${MASTER_SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${cb}&sheet=Master_Ref&tq=${encodeURIComponent(tq)}`;
+        document.body.appendChild(sc);
+      });
+    }
+    const OCR_CONFUSE = { '5': 'S69', 'S': '5983', '9': 'S8045', '8': 'B3609', '0': '68D9', '6': '5G80', '1': '7', '7': '1', '3': '8', 'B': '8', 'D': '0', 'G': '6', 'Z': '2', '2': 'Z', '4': 'A9', 'A': '4' };
+    function ocrVariants(part) {
+      const set = new Set();
+      for (let i = 0; i < part.length; i++) {
+        if (i === 5 || part[i] === '-') continue; // 'M' stays
+        const alts = OCR_CONFUSE[part[i]];
+        if (!alts) continue;
+        for (const ch of alts) set.add(part.slice(0, i) + ch + part.slice(i + 1));
+      }
+      return Array.from(set).slice(0, 60);
+    }
+    async function verifyImportRows() {
+      const rows = importRows;
+      rows.forEach(r => { if (!r.status) r.status = ''; });
+      // 1) stock list (local) + Master_Ref batch lookup
+      const need = [];
+      rows.forEach(r => {
+        const hit = stock.find(x => x.part === r.part);
+        if (hit) { r.status = 'ok'; r.desc = hit.desc; } else need.push(r);
+      });
+      for (let i = 0; i < need.length; i += 25) {
+        const grp = need.slice(i, i + 25);
+        const cond = grp.map(r => `B='${r.part.replace(/[^A-Z0-9-]/g, '')}'`).join(' or ');
+        const res = await masterRows(`select B,D where ${cond} limit 100`);
+        if (res === null) continue;
+        const m = new Map(res.map(x => [String(x[0] || '').toUpperCase(), x[1] || '']));
+        grp.forEach(r => { if (m.has(r.part)) { r.status = 'ok'; r.desc = m.get(r.part); } else r.status = 'no'; });
+        renderImportRows();
+      }
+      // 2) auto-correct unmatched parts with single-character OCR confusions
+      for (const r of rows.filter(x => x.status === 'no')) {
+        const vars = ocrVariants(r.part);
+        if (!vars.length) continue;
+        const res = await masterRows(`select B,D where ${vars.map(v => `B='${v}'`).join(' or ')} limit 20`);
+        if (!res || !res.length) continue;
+        const uniq = Array.from(new Map(res.map(x => [String(x[0]).toUpperCase(), x[1] || ''])).entries());
+        if (uniq.length === 1) { r.was = r.part; r.part = uniq[0][0]; r.desc = uniq[0][1]; r.status = 'fixed'; }
+        else { r.options = uniq.slice(0, 4).map(u => u[0]); }
+        renderImportRows();
+      }
       renderImportRows();
     }
     function renderImportRows() {
@@ -1521,12 +1682,22 @@
       if (!importRows.length) { box.innerHTML = ''; return; }
       const totalQty = importRows.reduce((a, r) => a + (Number(r.qty) || 0), 0);
       box.innerHTML = importRows.map((r, i) => {
-        const hit = stock.find(x => x.part === r.part);
-        return `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
-          <input type="text" value="${esc(r.part)}" style="flex:1;min-width:0;text-transform:uppercase;font-weight:700;" onchange="importRows[${i}].part=this.value.trim().toUpperCase();renderImportRows();" />
-          <input type="number" min="1" value="${esc(r.qty)}" style="width:72px;" oninput="importRows[${i}].qty=Number(this.value)||0;updateImportTotal();" />
-          <button class="btn btn-sm btn-red" style="padding:6px 9px;" onclick="importRows.splice(${i},1);renderImportRows();">✕</button>
-        </div>${hit ? '' : ''}`;
+        const st = r.status;
+        const bdr = st === 'ok' ? '#16a34a' : (st === 'fixed' ? '#2563eb' : (st === 'no' ? '#d97706' : '#cbd5e1'));
+        const qFlag = r.flag === 'qty';
+        const info = st === 'ok' ? `✓ ${esc(r.desc || '')}` : (st === 'fixed' ? `🔧 corrected from ${esc(r.was)} · ${esc(r.desc || '')}` : (st === 'no' ? '⚠ Not found in Master_Ref — check part number' : ''));
+        const opts = (st === 'no' && r.options && r.options.length) ? `<div class="meta" style="color:#b45309;">Maybe: ${r.options.map(o => `<a href="#" style="color:#1d4ed8;font-weight:700;" onclick="importRows[${i}].part='${o}';importRows[${i}].status='';renderImportRows();verifyImportRows();return false;">${o}</a>`).join(' · ')}</div>` : '';
+        return `<div style="margin-bottom:7px;">
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="meta" style="width:22px;text-align:right;">${i + 1}</span>
+            <input type="text" value="${esc(r.part)}" style="flex:1;min-width:0;text-transform:uppercase;font-weight:700;border:2px solid ${bdr};" onchange="importRows[${i}].part=this.value.trim().toUpperCase();importRows[${i}].status='';importRows[${i}].flag='';renderImportRows();verifyImportRows();" />
+            <input type="number" min="1" value="${esc(r.qty)}" style="width:72px;${qFlag ? 'border:2px solid #d97706;' : ''}" oninput="importRows[${i}].qty=Number(this.value)||0;updateImportTotal();" />
+            <button class="btn btn-sm btn-red" style="padding:6px 9px;" onclick="importRows.splice(${i},1);renderImportRows();">✕</button>
+          </div>
+          ${info ? `<div class="meta" style="margin-left:28px;color:${st === 'ok' ? '#15803d' : (st === 'fixed' ? '#1d4ed8' : '#b45309')};">${info}</div>` : ''}
+          ${qFlag ? `<div class="meta" style="margin-left:28px;color:#b45309;">⚠ Qty uncertain${r.qtyAlt ? ' (other read: ' + r.qtyAlt + ')' : ''} — check</div>` : ''}
+          ${opts}
+        </div>`;
       }).join('') + `
         <div class="row-grid" style="margin:6px 0;">
           <input type="text" id="listNote" placeholder="Note (optional)" />
@@ -1555,7 +1726,7 @@
         const r = rows[i];
         if (btn) { btn.disabled = true; btn.textContent = `⏳ Sending ${i + 1}/${rows.length}…`; }
         const hit = stock.find(x => x.part === r.part);
-        let desc = hit ? hit.desc : '';
+        let desc = r.desc || (hit ? hit.desc : '');
         if (!desc) { try { const m = await masterLookup(r.part); if (m && m.found && m.desc) desc = m.desc; } catch (e) { } }
         desc = desc || 'Requested Part';
         try {
