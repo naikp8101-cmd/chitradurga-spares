@@ -1864,9 +1864,12 @@
         let changed = false;
         hist.forEach(h => {
           const pk = String(h.part || '').trim().toUpperCase();
-          if (statusByPart[pk] && !h.received && h.status !== statusByPart[pk]) {
-            h.status = statusByPart[pk];
-            changed = true;
+          if (statusByPart[pk] && !h.received) {
+            if (h.status !== statusByPart[pk]) { h.status = statusByPart[pk]; changed = true; }
+            // DDLB702 changed the quantity to supply -> status carries "Qty N"
+            const qm = String(statusByPart[pk]).match(/Qty\s*(\d+)/i);
+            const sq = qm ? Number(qm[1]) : 0;
+            if ((sq || 0) !== (h.supplyQty || 0)) { h.supplyQty = sq || 0; changed = true; }
           }
         });
         if (changed) {
@@ -1891,7 +1894,7 @@
       if (!hit || hit.received) return;
       if (!isReqApproved(hit)) { toast('DDLB702 has not approved this request yet. Tap Sync Status.'); return; }
 
-      const qty = Number(hit.qty || 1);
+      const qty = Number(hit.supplyQty || hit.qty || 1); // qty DDLB702 actually supplied (if changed there)
       const part = String(hit.part || '').trim().toUpperCase();
       const desc = String(hit.desc || 'IBT Received Part').trim();
 
@@ -1943,7 +1946,7 @@
       box.innerHTML = hist.slice(0, 20).map(r => `
         <div class="card" style="border-left:4px solid ${r.received ? 'var(--green)' : 'var(--accent)'};padding:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <b>${r.part} × ${r.qty}</b>
+            <b>${r.part} × ${r.supplyQty && r.supplyQty !== Number(r.qty) && !r.received ? r.supplyQty + ' <span style="font-size:11px;color:#b45309;">(asked ' + r.qty + ')</span>' : r.qty}</b>
             <span class="badge ${r.received ? 'b-ok' : 'b-low'}">${r.received ? '✅ RECEIVED' : r.priority}</span>
           </div>
           <div class="meta">${r.desc || 'Requested Part'} · <b>${r.status || 'Pending'}</b> · ${r.date || ''}</div>
