@@ -744,9 +744,19 @@
         }
         toast(`Updated ${part}`);
       } else {
-        if (stock.some(x => x.part === part)) { toast('Part already exists'); return; }
-        stock.unshift({ part, desc, sent, issued: 0, bin, ddl, mrp });
-        toast(`Added ${part}`);
+        const dup = stock.find(x => x.part === part);
+        if (dup) {
+          // part already in stock: add the new qty to the existing row instead of a duplicate row
+          const before = Number(dup.sent || 0);
+          dup.sent = before + sent;
+          if (!dup.desc && desc) dup.desc = desc;
+          if (!dup.ddl && ddl) dup.ddl = ddl;
+          if (!dup.mrp && mrp) dup.mrp = mrp;
+          toast(`${part} already in stock: qty ${before} + ${sent} = ${dup.sent} ✅`);
+        } else {
+          stock.unshift({ part, desc, sent, issued: 0, bin, ddl, mrp });
+          toast(`Added ${part}`);
+        }
       }
       saveAll();
       closeStockModal();
