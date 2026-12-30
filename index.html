@@ -1421,6 +1421,7 @@
 
     // ---- Part location (bin) with scan ----
     const LS_BIN_OVR = 'chd_bin_overrides_v1';
+    const AUX_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxz26LduJU3j4SY4HCombog-GHPvq-ltSipWrtbQA8Z8A20nxoLiIA-rrFLPXXcqL3Dng/exec';
     function loadBinOverrides() { try { return JSON.parse(localStorage.getItem(LS_BIN_OVR) || '{}') || {}; } catch (e) { return {}; } }
     function applyBinOverrides() {
       const o = loadBinOverrides();
@@ -1465,9 +1466,8 @@
       renderStock();
       closeBinModal();
       toast(`📍 ${part} → ${bin}`);
-      // also write to the Sheet's Stock bin column (works once the script has update_bin; ignored by old script)
-      const url = getSheetApiUrl();
-      if (url) fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      // also write to the Sheet's Stock bin column (separate 'Aux' Apps Script)
+      fetch(AUX_SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action: 'update_bin', part, bin }) }).catch(() => {});
     }
 
