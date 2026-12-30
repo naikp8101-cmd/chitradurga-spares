@@ -31,6 +31,24 @@ function doPost(e) {
         try { lock.releaseLock(); } catch (x) {}
       }
     }
+    if (data.action === 'update_bin') {
+      const lock2 = LockService.getScriptLock();
+      lock2.waitLock(20000);
+      try {
+        const st = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName('Stock');
+        const bin = String(data.bin || '').trim().toUpperCase();
+        if (!st || !bin) return qtyJson_({ ok: false, error: 'bad request' });
+        const parts = st.getRange(4, 2, Math.max(1, st.getLastRow() - 3), 1).getValues();
+        const tp2 = String(data.part || '').trim().toUpperCase();
+        let done = false;
+        for (let i = 0; i < parts.length; i++) {
+          if (String(parts[i][0] || '').trim().toUpperCase() === tp2) { st.getRange(i + 4, 10).setValue(bin); done = true; break; }
+        }
+        return qtyJson_({ ok: true, action: 'update_bin', updated: done });
+      } finally {
+        try { lock2.releaseLock(); } catch (x) {}
+      }
+    }
   } catch (err) {
     // not our action / bad body: fall through to the normal handler
   }
