@@ -115,6 +115,9 @@
       <div class="admin-block" style="margin-bottom:10px;">
         <button class="btn btn-blue" style="width:100%;" onclick="openStockModal('')">➕ Add New Stock Part (Admin)</button>
       </div>
+      <div style="margin-bottom:10px;">
+        <button class="btn btn-outline" style="width:100%;" onclick="openBinModal('')">📍 Set Part Location (Scan Part + Bin)</button>
+      </div>
       <div id="stockList"></div>
     </div>
 
@@ -285,6 +288,29 @@
     </div>
   </div>
 
+
+  <div class="modal" id="binModal">
+    <div class="modal-box">
+      <h3 style="margin:0 0 10px;">📍 Set Part Location</h3>
+      <div class="fg"><label>Part Number</label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="binPart" style="text-transform:uppercase;" oninput="binPartChanged()" />
+          <button class="btn btn-sm btn-blue" style="white-space:nowrap;" onclick="scanForBin('part')">📷 Scan</button>
+        </div>
+        <div class="meta" id="binPartInfo" style="margin-top:4px;"></div>
+      </div>
+      <div class="fg"><label>Bin Location</label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="binValue" style="text-transform:uppercase;" placeholder="e.g. CH01A05" />
+          <button class="btn btn-sm btn-blue" style="white-space:nowrap;" onclick="scanForBin('bin')">📷 Scan</button>
+        </div>
+      </div>
+      <div class="row-grid" style="margin-top:6px;">
+        <button class="btn btn-outline" onclick="closeBinModal()">Cancel</button>
+        <button class="btn btn-green" onclick="saveBinLocation()">Save Location</button>
+      </div>
+    </div>
+  </div>
 
   <div class="modal" id="scanModal">
     <div class="modal-box" style="max-width:420px;">
@@ -682,9 +708,10 @@
               <span>MRP: <b>₹${Number(x.mrp || 0).toFixed(2)}</b></span>
             </div>
             ${(q && list.length <= 8) ? `<div class="meta" style="margin-top:4px;color:#0369a1;" data-master-part="${x.part}">📘 Master: checking…</div>` : ''}
-            ${isAdmin ? `<div style="margin-top:8px;">
-              <button class="btn btn-sm btn-outline" style="width:100%;" onclick="openStockModal('${x.part}')">✏️ Edit Stock</button>
-            </div>` : ''}
+            <div style="margin-top:8px;display:grid;grid-template-columns:${isAdmin ? '1fr 1fr' : '1fr'};gap:6px;">
+              <button class="btn btn-sm btn-outline" onclick="openBinModal('${x.part}')">📍 Location</button>
+              ${isAdmin ? `<button class="btn btn-sm btn-outline" onclick="openStockModal('${x.part}')">✏️ Edit Stock</button>` : ''}
+            </div>
           </div>
         `;
       }).join('');
@@ -1106,6 +1133,7 @@
         const data = await res.json();
         if (Array.isArray(data.stock) && data.stock.length) {
           stock = data.stock;
+          applyBinOverrides();
           saveAll();
           renderStock();
           toast('Stock refreshed from Sheet (' + stock.length + ' parts)');
@@ -1391,8 +1419,62 @@
     }
 
 
+    // ---- Part location (bin) with scan ----
+    const LS_BIN_OVR = 'chd_bin_overrides_v1';
+    function loadBinOverrides() { try { return JSON.parse(localStorage.getItem(LS_BIN_OVR) || '{}') || {}; } catch (e) { return {}; } }
+    function applyBinOverrides() {
+      const o = loadBinOverrides();
+      stock.forEach(x => { const b = o[x.part]; if (b) x.bin = b; });
+    }
+    function openBinModal(part) {
+      document.getElementById('binPart').value = part || '';
+      const hit = part ? stock.find(x => x.part === part) : null;
+      document.getElementById('binValue').value = hit && hit.bin && hit.bin !== 'CH01A01' ? hit.bin : '';
+      document.getElementById('binModal').style.display = 'flex';
+      binPartChanged();
+    }
+    function closeBinModal() { document.getElementById('binModal').style.display = 'none'; }
+    function binPartChanged() {
+      const p = (document.getElementById('binPart').value || '').trim().toUpperCase();
+      const hit = stock.find(x => x.part === p);
+      document.getElementById('binPartInfo').innerHTML = hit
+        ? `${esc(hit.desc)} · Current Bin: <b>${esc(hit.bin || '-')}</b>`
+        : (p ? '<span style="color:#b45309;">Part not in Chitradurga stock list</span>' : '');
+    }
+    function scanForBin(which) {
+      // the scan window must sit above the location window
+      closeBinModal();
+      openScanner((raw) => {
+        if (which === 'part') document.getElementById('binPart').value = extractPartNumber(raw);
+        else document.getElementById('binValue').value = String(raw || '').replace(/[\s\x00-\x1f]+/g, '').toUpperCase();
+        document.getElementById('binModal').style.display = 'flex';
+        binPartChanged();
+        toast('Scanned: ' + (which === 'part' ? document.getElementById('binPart').value : document.getElementById('binValue').value));
+      });
+    }
+    function saveBinLocation() {
+      const part = (document.getElementById('binPart').value || '').trim().toUpperCase();
+      const bin = (document.getElementById('binValue').value || '').trim().toUpperCase();
+      if (!part || !bin) { toast('Enter Part Number and Bin Location'); return; }
+      const hit = stock.find(x => x.part === part);
+      if (!hit) { toast('Part not in Chitradurga stock list'); return; }
+      hit.bin = bin;
+      const o = loadBinOverrides(); o[part] = bin;
+      try { localStorage.setItem(LS_BIN_OVR, JSON.stringify(o)); } catch (e) {}
+      saveAll();
+      renderStock();
+      closeBinModal();
+      toast(`📍 ${part} → ${bin}`);
+      // also write to the Sheet's Stock bin column (works once the script has update_bin; ignored by old script)
+      const url = getSheetApiUrl();
+      if (url) fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'update_bin', part, bin }) }).catch(() => {});
+    }
+
     let html5QrScanner = null;
-    function openScanner() {
+    let _scanCb = null;
+    function openScanner(cb) {
+      _scanCb = (typeof cb === 'function') ? cb : null;
       const modal = document.getElementById('scanModal');
       modal.style.display = 'flex';
       if (typeof Html5Qrcode === 'undefined') {
@@ -1404,6 +1486,7 @@
         { facingMode: 'environment' },
         { fps: 10, qrbox: { width: 250, height: 150 } },
         (decodedText) => {
+          if (_scanCb) { const cb = _scanCb; closeScanner(); cb(decodedText); return; }
           const clean = extractPartNumber(decodedText);
           document.getElementById('issPart').value = clean;
           previewPartInfo();

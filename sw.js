@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cta-spares-v4';
+const CACHE_NAME = 'cta-spares-v5';
 const SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
